@@ -22,7 +22,7 @@ from app.models import IndiceAnbima
 from app.spreads import indices_anbima as ia
 from app.spreads.mercado_secundario import dias_uteis
 
-JANELA_PADRAO = 14   # dias corridos olhados para trás na rodada diária
+JANELA_PADRAO = 14   # dias corridos olhados para trás na rodada diária (a semana precisa de 7)
 
 
 def _d(s: str) -> date:

@@ -55,10 +55,12 @@ def test_semana_e_12_meses_na_mesma_data(db):
     db.commit()
     r = ia.desempenho(db)
     assert r["data_referencia"] == dias[-2].isoformat()
-    assert r["data_base"] == dias[-2 - 5].isoformat()
+    # 7 dias corridos antes de 25/11 = 18/11, que não existe: vale a última
+    # publicada até lá; aqui a série começa em 19/11, então não há base.
+    assert r["data_base"] is None
     assert [x["rotulo"] for x in r["indices"]] == [g[0] for g in ia.GRAFICO]
     ida_di = r["indices"][0]
-    assert ida_di["semana"] == round(((100 + 6) / (100 + 1) - 1) * 100, 2) and ida_di["ult12m"] == 10.0
+    assert ida_di["semana"] is None and ida_di["ult12m"] == 10.0
     # gravar de novo o mesmo dia substitui, não duplica
     ia.gravar(db, "IMA", linhas[:1])
     db.commit()
@@ -67,3 +69,17 @@ def test_semana_e_12_meses_na_mesma_data(db):
 
 def test_sem_dado_devolve_vazio(db):
     assert ia.desempenho(db) == {"data_referencia": None, "indices": []}
+
+
+def test_semana_usa_7_dias_corridos_mesmo_com_feriado(db):
+    # 20/11 é feriado: a semana do relatório é 19 a 26/11.
+    dias = [date(2026, 11, 18), date(2026, 11, 19), date(2026, 11, 21), date(2026, 11, 24),
+            date(2026, 11, 25), date(2026, 11, 26)]
+    linhas = [{"indice": "IMA-B", "data": d, "numero_indice": 100 + k, "variacao_diaria": None,
+               "variacao_mensal": None, "variacao_anual": None, "variacao_ult12m": 11.42,
+               "variacao_ult24m": None, "duration": None} for k, d in enumerate(dias)]
+    ia.gravar(db, "IMA", linhas)
+    db.commit()
+    r = ia.desempenho(db)
+    assert (r["data_base"], r["data_referencia"]) == ("2026-11-19", "2026-11-26")
+    assert r["indices"][0]["semana"] == round((105 / 101 - 1) * 100, 2)

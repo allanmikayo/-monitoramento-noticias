@@ -12,8 +12,9 @@ Fonte: API da ANBIMA (mesmas credenciais dos spreads)
 Os dois aceitam `data=AAAA-MM-DD`; sem ela, devolvem a data mais recente.
 
 Contas:
-- Semana = número-índice na data de referência ÷ número-índice 5 dias com
-  publicação antes (mesma convenção WoW da aba Spreads) − 1. A data de
+- Semana = número-índice na data de referência ÷ número-índice na última
+  data publicada até 7 dias corridos antes − 1 (19 a 26/11, como o
+  relatório: o feriado no meio não encurta a semana). A data de
   referência é a mais recente em que TODOS os índices do gráfico têm
   número (o IDA sai um dia depois do IMA; assim o período é um só).
 - 12 meses = `variacao_ult12m` publicada pela ANBIMA na data de referência.
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -46,7 +47,7 @@ GRAFICO = (
     ("IRF-M (Prefixados)", ("IRFM",), "#6B6B6B"),
     ("IMA-B (IPCA)", ("IMAB",), "#0B0B14"),
 )
-POSICOES_SEMANA = 5
+DIAS_SEMANA = 7
 
 
 def normalizar(nome: str | None) -> str:
@@ -155,7 +156,7 @@ def desempenho(db: Session) -> dict:
         return {"data_referencia": None, "indices": []}
     datas = sorted(comuns, reverse=True)
     ref = datas[0]
-    base = datas[POSICOES_SEMANA] if len(datas) > POSICOES_SEMANA else None
+    base = next((d for d in datas if d <= ref - timedelta(days=DIAS_SEMANA)), None)
     saida = []
     for rot, _, cor in GRAFICO:
         if rot not in presentes:
