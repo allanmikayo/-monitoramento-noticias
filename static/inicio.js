@@ -145,7 +145,7 @@
     d5: { cor: "#222222", largura: 1.4, traco: [5, 3] },
     d21: { cor: "#a8a8a8", largura: 1.4, traco: [2, 3] },
   };
-  const ROTULO = { hoje: "Hoje", d5: "d-5", d21: "d-21" };
+  const ROTULO = { hoje: "Último Dado", d5: "d-5", d21: "d-21" };
   const ANOS_MAX = 10;
 
   function curva(canvasId, curvas, chave) {
@@ -273,8 +273,8 @@
       data: {
         labels: d.meses.slice(ini).map((m) => P.mesAno(m) + (m.slice(0, 7) === ref ? "*" : "")),
         datasets: [
-          { label: "Infra", data: d.series["Infra"].captacao.slice(ini).map(bi), backgroundColor: "#FF6200", borderWidth: 0 },
-          { label: "CP Tradicional", data: d.series["CP ex Infra"].captacao.slice(ini).map(bi), backgroundColor: "#111111", borderWidth: 0 },
+          { label: "Infra", data: d.series["Infra"].captacao.slice(ini).map(bi), backgroundColor: "#FF6200", borderWidth: 0, barPercentage: 1 / 1.4, categoryPercentage: 1 },
+          { label: "CP Tradicional", data: d.series["CP ex Infra"].captacao.slice(ini).map(bi), backgroundColor: "#111111", borderWidth: 0, barPercentage: 1 / 1.4, categoryPercentage: 1 },
         ],
       },
       options: {
@@ -283,7 +283,8 @@
           legend: { position: "top", align: "end" },
           tooltip: { callbacks: { label: (it) => ` ${it.dataset.label}: R$ ${Number(it.raw).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} bi` } },
         },
-        scales: { x: { grid: { display: false } }, y: {} },
+        // Colunas empilhadas e rótulos do eixo na horizontal (30/11/2026).
+        scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true } }, y: { stacked: true } },
       },
       plugins: [P.linhaZero],
     });
