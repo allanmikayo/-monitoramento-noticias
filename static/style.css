@@ -1187,7 +1187,7 @@ a.ic-link:hover { border-color: #ffb27f; box-shadow: 0 3px 12px rgba(0,0,0,.05);
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
   grid-template-areas: "pre real feed" "cal cal feed";
   grid-template-rows: 248px minmax(0, 1fr);
-  height: max(560px, calc(100vh - 337px));
+  height: max(560px, calc(100vh - 210px));
 }
 .ic-q-pre { grid-area: pre; } .ic-q-real { grid-area: real; } .ic-q-feed { grid-area: feed; } .ic-q-cal { grid-area: cal; }
 .inicio-grade > .ic-card { display: flex; flex-direction: column; min-height: 0; }

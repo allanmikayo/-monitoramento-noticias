@@ -411,4 +411,4 @@ def test_aba_calendario(clientes):
     assert 'id="cal-card"' in html and 'data-admin="sim"' in html and "calendario.js" in html
     assert 'data-admin=""' in cl["user"].get("/calendario").text
     assert 'href="/calendario"' in html                       # link no menu
-    assert 'id="hero-brief"' in cl["admin"].get("/").text      # contador continua na abertura
+    assert 'id="hero-brief"' not in cl["admin"].get("/").text  # abertura saiu do Início (30/11/2026)

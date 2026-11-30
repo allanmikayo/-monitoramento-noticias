@@ -125,7 +125,7 @@ def test_inicio_e_noticias_mudaram_de_endereco(cliente):
     assert r.status_code == 200
     # Saudação (bom dia / boa tarde / boa noite) é escrita no navegador pelo
     # horário de Brasília desde 28/10/2026; o servidor manda o nome.
-    assert 'id="hero-saudacao"' in r.text and ", Allan</h1>" in r.text
+    assert 'ic-hero' not in r.text      # abertura escura saiu (30/11/2026)
     # Grade em quadrantes (28/10/2026): curvas, captação líquida e um feed só
     # de ratings + notícias; três cards no topo, na ordem pedida.
     for trecho in ('id="graf-pre"', 'id="graf-real"', 'id="card-captacao"', 'id="lista-feed"'):

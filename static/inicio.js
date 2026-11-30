@@ -14,7 +14,6 @@
   const dm = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "—");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const bi = (v) => "R$ " + fmt(v / 1e9, 1) + " bi";
-  const datas = {};
 
   function buscar(url) {
     return fetch(url, { credentials: "same-origin" }).then((r) => {
@@ -32,31 +31,6 @@
     return `<span class="ic-delta ${cls}">${seta} ${texto}</span>`;
   }
   const erro = (raiz) => raiz.classList.add("ic-erro");
-  function atualizarDatas(chave, texto) {
-    datas[chave] = texto;
-    const ordem = ["spreads", "secundario", "primario", "curva"];
-    document.getElementById("inicio-datas").textContent = ordem.filter((k) => datas[k]).map((k) => datas[k]).join(" · ");
-  }
-
-  // ---- Abertura: dia, saudação e o resumo em uma frase (28/10/2026) -------
-  // A frase é montada com o que os outros blocos já trouxeram -- nenhuma
-  // consulta a mais. Cada pedaço entra quando o seu bloco chega.
-  const DIAS_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-  (function () {
-    const agora = new Date();
-    const h = Number(agora.toLocaleString("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }));
-    document.getElementById("hero-saudacao").textContent = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-    document.getElementById("hero-dia").textContent = agora.toLocaleDateString("pt-BR",
-      { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
-  })();
-  const brief = {};
-  function briefing(chave, html) {
-    brief[chave] = html;
-    const ordem = ["spreads", "resultados", "ratings"];
-    const partes = ordem.filter((k) => brief[k]).map((k) => `<span>${brief[k]}</span>`);
-    if (partes.length) document.getElementById("hero-brief").innerHTML = partes.join("");
-  }
-
   // ---- Placar: três cards no mesmo desenho (28/10/2026, 4ª rodada) -------
   // Cada card tem duas linhas: rótulo, número e variação à direita.
   function linhas(id, itens) {
@@ -75,13 +49,6 @@
       var: c.variacao_bps == null ? "" : variacao(c.variacao_bps, abs(c.variacao_bps, 1) + " bps", "spread") + ' <span class="ic-cinza">na semana</span>',
       dica: c.data_comparacao ? `${dm(c.data_referencia)} contra ${dm(c.data_comparacao)}` : "",
     })));
-    const c0 = d.classes[0];
-    if (c0 && c0.variacao_bps != null) {
-      const v = c0.variacao_bps;
-      briefing("spreads", Math.abs(v) < 0.05 ? "Spread IPCA+ estável na semana"
-        : `Spread IPCA+ <b class="${v > 0 ? "h-abre" : "h-fecha"}">${v > 0 ? "abriu" : "fechou"} ${abs(v, 1)} bps</b> na semana`);
-    }
-    if (c0 && c0.data_referencia) atualizarDatas("spreads", "Spreads de " + dm(c0.data_referencia));
   }).catch(() => erro(document.getElementById("card-spreads")));
 
   buscar("/api/inicio/primario").then((d) => {
@@ -97,7 +64,6 @@
         var: y.variacao == null ? "" : variacao(y.variacao, abs(y.variacao * 100, 0) + "%", "volume") + ` <span class="ic-cinza">vs ${Number(anoY) - 1}</span>`,
         dica: `jan–${MESES[fimMes]}/${String(Number(anoY) - 1).slice(2)}: ${bi(y.volume_ano_anterior)}` },
     ]);
-    atualizarDatas("primario", "primário até " + dm(d.disponivel_ate));
   }).catch(() => erro(document.getElementById("card-primario")));
 
   buscar("/api/inicio/secundario").then((d) => {
@@ -110,32 +76,7 @@
         var: v == null ? "" : variacao(v, abs(v * 100, 0) + "%", "volume") + ' <span class="ic-cinza">vs mês</span>',
       };
     }));
-    atualizarDatas("secundario", "secundário até " + dm(d.referencia));
   }).catch(() => erro(document.getElementById("card-secundario")));
-
-  // ---- Temporada de resultados na abertura ---------------------------------
-  // O calendário em si está na aba Calendário; aqui só o contador e a frase.
-  buscar("/api/inicio/resultados").then((d) => {
-    const t = d.temporada, r = d.resumo;
-    if (!t) return;
-    const dentro = r.total;
-    const pct = (n) => (dentro ? (100 * n / dentro) : 0).toFixed(1) + "%";
-    document.getElementById("hero-temp-rotulo").textContent = t.rotulo;
-    document.getElementById("hero-temp-placar").innerHTML = ` <b>${r.divulgada}</b>/${dentro} divulgaram`;
-    document.getElementById("hero-temp-barra").innerHTML =
-      `<i class="b-div" style="width:${pct(r.divulgada)}"></i><i class="b-conf" style="width:${pct(r.agendada)}"></i>`;
-    document.getElementById("hero-temp-prazo").textContent = t.encerrada
-      ? "encerrada"
-      : t.dias_para_prazo >= 0 ? `prazo ${dm(t.prazo)} · ${t.dias_para_prazo === 0 ? "hoje" : `${t.dias_para_prazo}d`}`
-        : `prazo venceu ${dm(t.prazo)}`;
-    document.getElementById("hero-temp-prazo").title = `Prazo da CVM para o ${t.documento} do ${t.rotulo}: ${dm(t.prazo)}`;
-    document.getElementById("hero-temp").hidden = false;
-    const hojeL = d.empresas.filter((e) => e.data === d.hoje && e.status !== "divulgada");
-    const nomes = (l) => l.slice(0, 3).map((e) => `<b>${esc(e.nome)}</b>`).join(", ") + (l.length > 3 ? ` e mais ${l.length - 3}` : "");
-    if (hojeL.length) briefing("resultados", `Divulgam hoje: ${nomes(hojeL)}`);
-    else if (r.proxima_total) briefing("resultados", `<b>${r.semana_total - r.semana_divulgadas}</b> resultados ainda esta semana e <b>${r.proxima_total}</b> na próxima`);
-    else if (!t.encerrada) briefing("resultados", `<b>${r.divulgada}</b> de ${dentro} já divulgaram o ${t.rotulo}`);
-  }).catch(() => {});
 
   // ---- Ratings e notícias -------------------------------------------------
   const TIPOS_RATING = {   // mesma classificação da aba Notícias (static/app.js)
@@ -193,8 +134,6 @@
   });
 
   buscar("/api/inicio/noticias").then((d) => {
-    const rebaix = d.ratings.filter((a) => tipoRating(a.titulo) === "rebaixamento").length;
-    if (d.ratings.length) briefing("ratings", `<b>${d.ratings.length}</b> ações de rating em 5 dias${rebaix ? `, ${rebaix} rebaixamento${rebaix > 1 ? "s" : ""}` : ""}`);
     feed = d.ratings.map((a) => ({ ...a, grupo: "rating" })).concat(d.noticias.map((a) => ({ ...a, grupo: "noticia" })))
       .sort((a, b) => String(b.quando || "").localeCompare(String(a.quando || "")));
     desenharFeed();
@@ -257,7 +196,6 @@
     curva("graf-real", d.curvas, "ipca");
     nota("nota-pre", d.curvas, "pre", 2520);
     nota("nota-real", d.curvas, "ipca", 2520);
-    atualizarDatas("curva", "curvas de " + dm(d.curvas[0].data));
   }).catch(() => {
     ["nota-pre", "nota-real"].forEach((id) => { document.getElementById(id).textContent = "Erro ao carregar."; });
   });
