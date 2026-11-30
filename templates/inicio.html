@@ -61,6 +61,17 @@
       <a href="/noticias" class="ic-mais ic-feed-pe">Ver tudo em Notícias →</a>
     </section>
 
+    {# Desempenho dos índices ANBIMA (30/11/2026): os dois gráficos do
+       relatório semanal, semana e 12 meses, um embaixo do outro. #}
+    <section class="ic-card ic-q-idx" id="card-indices">
+      <span class="ic-cab"><span class="ic-tit-card">Desempenho dos Índices</span><span class="ic-nota">ANBIMA · %</span></span>
+      <span class="ic-idx-sub" id="idx-sub-semana">Semana</span>
+      <div class="ic-idx-graf"><canvas id="graf-idx-semana" aria-label="Desempenho dos índices na semana" role="img"></canvas></div>
+      <span class="ic-idx-sub">Últimos 12 meses</span>
+      <div class="ic-idx-graf"><canvas id="graf-idx-12m" aria-label="Desempenho dos índices em 12 meses" role="img"></canvas></div>
+      <span class="ic-rodape-nota" id="nota-idx"></span>
+    </section>
+
     {# Captação líquida mensal dos fundos de crédito (29/10/2026): Infra e
        CP Tradicional, últimos 13 meses. Mesma série da aba Cap. Líquida. #}
     <section class="ic-card ic-q-cal ic-captacao" id="card-captacao">

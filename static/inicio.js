@@ -200,6 +200,62 @@
     ["nota-pre", "nota-real"].forEach((id) => { document.getElementById(id).textContent = "Erro ao carregar."; });
   });
 
+  // Desempenho dos índices ANBIMA (30/11/2026): barras horizontais com o
+  // valor na ponta, cores fixas por índice (as do relatório semanal).
+  const MESES_EXT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  function intervaloExtenso(ini, fim) {
+    const d = (x) => Number(x.slice(8, 10)), m = (x) => MESES_EXT[Number(x.slice(5, 7)) - 1];
+    return ini.slice(0, 7) === fim.slice(0, 7) ? `${d(ini)} a ${d(fim)} de ${m(fim)}` : `${d(ini)} de ${m(ini)} a ${d(fim)} de ${m(fim)}`;
+  }
+  const valorNaPonta = {
+    id: "valorNaPonta",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = `11px ${Chart.defaults.font.family}`;
+      ctx.fillStyle = "#111111";
+      ctx.textBaseline = "middle";
+      chart.getDatasetMeta(0).data.forEach((barra, i) => {
+        const v = chart.data.datasets[0].data[i];
+        if (v == null) return;
+        const { x, y, base } = barra.getProps(["x", "y", "base"], true);
+        ctx.textAlign = v >= 0 ? "left" : "right";
+        ctx.fillText(`${fmt(v, 2)}%`, v >= 0 ? x + 4 : x - 4, y);
+      });
+      ctx.restore();
+    },
+  };
+  function grafIndices(canvasId, itens, campo) {
+    const valores = itens.map((x) => x[campo]);
+    const max = Math.max(0, ...valores.filter((v) => v != null));
+    const min = Math.min(0, ...valores.filter((v) => v != null));
+    new Chart(document.getElementById(canvasId), {
+      type: "bar",
+      data: { labels: itens.map((x) => x.rotulo),
+        datasets: [{ data: valores, backgroundColor: itens.map((x) => x.cor), borderWidth: 0, barPercentage: 1 / 1.4, categoryPercentage: 1 }] },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { right: 44, left: min < 0 ? 40 : 0 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (it) => ` ${fmt(it.raw, 2)}%` } } },
+        scales: {
+          x: { display: false, min, max: max || 1 },
+          y: { grid: { display: false }, border: { color: "#111111" }, ticks: { autoSkip: false, font: { size: 11 }, color: "#111111" } },
+        },
+      },
+      plugins: [valorNaPonta],
+    });
+  }
+  buscar("/api/inicio/indices").then((d) => {
+    if (!d.indices || !d.indices.length) {
+      document.getElementById("nota-idx").textContent = "Índices ainda não capturados.";
+      return;
+    }
+    if (d.data_base) document.getElementById("idx-sub-semana").textContent = intervaloExtenso(d.data_base, d.data_referencia);
+    grafIndices("graf-idx-semana", d.indices, "semana");
+    grafIndices("graf-idx-12m", d.indices, "ult12m");
+    document.getElementById("nota-idx").textContent = `Fonte: ANBIMA e Itaú BBA (dado disponível até ${dm(d.data_referencia)})`;
+  }).catch(() => { document.getElementById("nota-idx").textContent = "Erro ao carregar."; });
+
   // Captação líquida mensal (29/10/2026): Infra laranja, CP Tradicional preto.
   buscar("/api/captacao/mensal").then((d) => {
     const cv = document.getElementById("graf-captacao");

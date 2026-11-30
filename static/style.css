@@ -1171,7 +1171,7 @@ a.ic-link:hover { border-color: #ffb27f; box-shadow: 0 3px 12px rgba(0,0,0,.05);
 
 @media (max-width: 1100px) {
   .ic-hero { grid-template-columns: 1fr; }
-  .inicio-grade { grid-template-columns: 1fr; grid-template-areas: "pre" "real" "cal" "feed"; height: auto; grid-template-rows: auto; } .ic-q-cal, .ic-q-feed { height: 520px; }
+  .inicio-grade { grid-template-columns: 1fr; grid-template-areas: "pre" "real" "cal" "idx" "feed"; height: auto; grid-template-rows: auto; } .ic-q-cal, .ic-q-feed, .ic-q-idx { height: 520px; }
 }
 
 .ic-tit-link { color: #2b2b2b; text-decoration: none; }
@@ -1185,11 +1185,14 @@ a.ic-link:hover { border-color: #ffb27f; box-shadow: 0 3px 12px rgba(0,0,0,.05);
 /* Grade da página inicial em quadrantes (28/10/2026, 3ª rodada) */
 .inicio-grade {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
-  grid-template-areas: "pre real feed" "cal cal feed";
+  grid-template-areas: "pre real feed" "cal idx feed";
   grid-template-rows: 248px minmax(0, 1fr);
   height: max(560px, calc(100vh - 210px));
 }
 .ic-q-pre { grid-area: pre; } .ic-q-real { grid-area: real; } .ic-q-feed { grid-area: feed; } .ic-q-cal { grid-area: cal; }
+.ic-q-idx { grid-area: idx; }
+.ic-idx-sub { font-size: 0.72rem; color: #FF6200; margin-top: 4px; }
+.ic-idx-graf { position: relative; flex: 1; min-height: 0; }
 .inicio-grade > .ic-card { display: flex; flex-direction: column; min-height: 0; }
 .inicio-grade .ic-grafico { flex: 1; height: auto; min-height: 0; }
 .ic-rola { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

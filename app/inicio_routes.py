@@ -66,6 +66,11 @@ def register_inicio_routes(require_user_dep, require_admin_dep=None) -> APIRoute
     def api_curvas(user: User = Depends(require_user_dep), db: Session = Depends(get_db)):
         return inicio.curvas(db)
 
+    @router.get("/api/inicio/indices")
+    def api_indices(user: User = Depends(require_user_dep), db: Session = Depends(get_db)):
+        from .spreads.indices_anbima import desempenho
+        return desempenho(db)
+
     @router.get("/api/inicio/noticias")
     def api_noticias(user: User = Depends(require_user_dep), db: Session = Depends(get_db)):
         return inicio.noticias(db)

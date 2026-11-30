@@ -1066,6 +1066,27 @@ class CurvaJuros(Base):
     atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class IndiceAnbima(Base):
+    """Resultado diário dos índices da ANBIMA (famílias IDA e IMA), uma linha
+    por índice e dia (30/11/2026, página inicial: "Desempenho dos Índices").
+    Vem da API (`/indices/resultados-ida-fechado` e `/indices/resultados-ima`)
+    -- ver app/spreads/indices_anbima.py. Variações em %, como a API manda."""
+    __tablename__ = "indices_anbima"
+    __table_args__ = (UniqueConstraint("indice", "data", name="uq_indices_anbima_indice_data"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    familia: Mapped[str] = mapped_column(String(4))            # IDA | IMA
+    indice: Mapped[str] = mapped_column(String(80))
+    numero_indice: Mapped[float | None] = mapped_column(Float)
+    variacao_diaria: Mapped[float | None] = mapped_column(Float)
+    variacao_mensal: Mapped[float | None] = mapped_column(Float)
+    variacao_anual: Mapped[float | None] = mapped_column(Float)
+    variacao_ult12m: Mapped[float | None] = mapped_column(Float)
+    variacao_ult24m: Mapped[float | None] = mapped_column(Float)
+    duration: Mapped[float | None] = mapped_column(Float)
+
+
 class NtnbReferencia(Base):
     """Cache da curva de NTN-B (taxa por vencimento) do dia -- pedido do
     Allan (27/07/2026): "a taxa de referência não vai mudar ao longo do
