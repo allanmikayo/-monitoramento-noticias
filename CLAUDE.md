@@ -1511,6 +1511,29 @@ captou" e "movimentos" (o filtro de incentivadas ficou).
   `spreads_daily` também refaz o casamento depois de gravar as
   características.
 
+### Início: desempenho dos índices ANBIMA + coleta do IDA e do IMA — 30/11/2026
+
+Pedido do Allan: os dois gráficos "Desempenho dos Índices" do relatório
+semanal (semana e 12 meses) na página inicial. Saiu também a faixa escura de
+abertura (saudação, frase do dia, temporada).
+- Grade: curvas em cima; embaixo Captação líquida (1 coluna) e "Desempenho
+  dos Índices" (os dois gráficos empilhados); feed à direita.
+- Coleta: `app/spreads/indices_anbima.py` + `scripts/fetch_indices_anbima.py`
+  (+ `Coletar Indices Anbima.bat`), tabela `indices_anbima` (índice x dia,
+  criada com checkfirst), workflow `indices_anbima.yml` às 11h40 e 20h40 BRT
+  nos dias úteis (`probe`, `start`/`end` no Run workflow). APIs
+  `/indices/resultados-ida-fechado` e `/indices/resultados-ima`; cada rodada
+  também busca dia útil que faltou nas últimas 2 semanas.
+- Índices: IDA-DI, IDA-IPCA Infraestrutura (rótulo "IDA - IPCA
+  Incentivadas", como no relatório), IMA-S, IRF-M e IMA-B; nome comparado
+  sem hífen/espaço/caixa. Semana = número-índice na data de referência ÷ o
+  da última data até 7 dias corridos antes − 1; 12 meses = `variacao_ult12m`
+  da ANBIMA. Data de referência = a mais recente em que todos têm número (o
+  IDA sai um dia depois do IMA).
+- NÃO testado contra a API real (o sandbox não alcança a ANBIMA): rodar o
+  workflow com `probe` uma vez; se o plano da API não incluir Índices, volta
+  403.
+
 ### Mercado Primário enxugado + tabelas do relatório semanal — 30/11/2026
 
 Pedido do Allan (mesma rodada aplicada no hub, em `_hub_itau/creditResearch`,
