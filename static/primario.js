@@ -204,12 +204,34 @@
       "Sem emissores na janela.");
   }
 
+  // Totalizador por instrumento das duas tabelas do relatório (30/11/2026).
+  function resumoRelatorio(r) {
+    const por = {};
+    const somar = (lista, lado) => lista.forEach((o) => {
+      const x = por[o.instrumento] || (por[o.instrumento] = { book: 0, nBook: 0, reg: 0, nReg: 0 });
+      x[lado] += o.valor || 0;
+      x[lado === "book" ? "nBook" : "nReg"] += 1;
+    });
+    somar(r.bookbuilding, "book");
+    somar(r.registradas, "reg");
+    const inst = ORDEM.filter((i) => por[i]);
+    const tb = document.querySelector("#tabela-resumo-relatorio tbody");
+    if (!inst.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">Nenhuma oferta no período.</td></tr>'; return; }
+    const tot = inst.reduce((t, i) => ({ book: t.book + por[i].book, nBook: t.nBook + por[i].nBook,
+      reg: t.reg + por[i].reg, nReg: t.nReg + por[i].nReg }), { book: 0, nBook: 0, reg: 0, nReg: 0 });
+    const n = (v) => (v ? v.toLocaleString("pt-BR") : "—");
+    const linha = (rot, x, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${rot}</td><td>${n(x.book)}</td><td>${n(x.nBook)}</td>
+      <td>${n(x.reg)}</td><td>${n(x.nReg)}</td></tr>`;
+    tb.innerHTML = inst.map((i) => linha(ROTULO_RELATORIO[i] || i, por[i])).join("") + linha("Total", tot, "linha-total");
+  }
+
   function desenharRelatorio() {
     const r = ultimo.relatorio[estado.periodo];
     $("titulo-relatorio").textContent = estado.periodo === "semana" ? "Ofertas da Semana" : "Ofertas do Mês";
     document.querySelectorAll(".rel-intervalo").forEach((el) => { el.textContent = intervalo(r.inicio, r.fim); });
     const linha = (o) => `<tr><td>${diaMes(o.data)}</td><td>${ROTULO_RELATORIO[o.instrumento] || o.instrumento}</td>
       <td>${esc((o.nome || "").toLocaleUpperCase("pt-BR"))}</td><td>${mn(o.valor)}</td></tr>`;
+    resumoRelatorio(r);
     corpo("tabela-bookbuilding", r.bookbuilding, linha, "Nenhuma oferta aguardando bookbuilding no período.");
     corpo("tabela-registradas", r.registradas, linha, "Nenhuma oferta registrada no período.");
   }
