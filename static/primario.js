@@ -227,7 +227,7 @@
 
     $("pk-volume").textContent = bi(k.volume);
     $("pk-volume-sub").textContent = temAnterior
-      ? `${variacao(k.variacao)} vs ${bi(k.volume_anterior)} em ${dma(d.inicio_anterior)}–${dma(d.fim_anterior)}` : "";
+      ? `${variacao(k.variacao)} vs ${dma(d.inicio_anterior)}–${dma(d.fim_anterior)}` : "";
     $("pk-volume-sub").className = "kpi-delta " + (k.variacao == null ? "muted" : k.variacao >= 0 ? "cell-fechamento" : "cell-abertura");
     $("pk-emissores").textContent = k.emissores.toLocaleString("pt-BR");
     $("pk-ofertas").textContent = k.ofertas.toLocaleString("pt-BR");
