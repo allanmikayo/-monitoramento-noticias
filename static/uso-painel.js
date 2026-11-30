@@ -44,7 +44,7 @@
     const opcoes = PADRAO_GRAFICO.eixoData(datas, {
       responsive: true,
       plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "pessoas" } } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
     });
     // Janela curta (7 a 90 dias): o dia é a informação, não o mês. Fica o
     // padrão da casa (tooltip com a data cheia), só o rótulo do eixo muda

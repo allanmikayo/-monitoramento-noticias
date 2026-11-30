@@ -74,7 +74,7 @@
   </tbody>
 </table>
 
-<h2>Adicionar usuário</h2>
+<h2>Adicionar Usuário</h2>
 <form method="post" action="/admin/usuarios" class="form-row">
   <input type="text" name="name" placeholder="Nome" required>
   <input type="email" name="email" placeholder="E-mail" required>
@@ -83,14 +83,14 @@
 </form>
 <p class="muted small">Ninguém tem senha: a pessoa entra com o código que chega no e-mail. Pré-cadastrar aqui só serve para já deixar nome e papel prontos.</p>
 
-<h2>Quem pode entrar</h2>
+<h2>Quem Pode Entrar</h2>
 <form method="post" action="/admin/configuracoes/aprovacao" class="form-row">
   <span>{% if exige_aprovacao %}<b>Só com aprovação:</b> e-mail novo confirma o código e fica "aguardando aprovação" até você aprovar acima.
         {% else %}<b>Aberto:</b> qualquer e-mail que confirmar o código entra direto. Para tirar alguém, use "Bloquear".{% endif %}</span>
   <button type="submit" class="btn-small">{{ 'Abrir para qualquer e-mail' if exige_aprovacao else 'Passar a exigir aprovação' }}</button>
 </form>
 
-<h1>Sessões ativas</h1>
+<h1>Sessões Ativas</h1>
 <table class="table">
   <thead><tr><th>Usuário</th><th>Início</th><th>Última atividade</th><th>Expira em</th><th>IP</th><th></th></tr></thead>
   <tbody>
@@ -120,7 +120,7 @@
   <button type="submit" class="btn-primary">Salvar</button>
 </form>
 
-<h2 style="margin-top:24px;">Spreads de Debêntures — tickers excluídos</h2>
+<h2 style="margin-top:24px;">Spreads de Debêntures — Tickers Excluídos</h2>
 <p class="muted small">
   Tickers nessa lista são tirados de toda conta de spread (KPIs, gráficos, tabela de Detalhes,
   cards da aba Emissores) — separados por ponto e vírgula (<code>;</code>), ex.: <code>AAAA11;BBBB22</code>.
@@ -134,7 +134,7 @@
 {# MERCADO SECUNDÁRIO (23/10/2026): a base da aba vem de um export que o
    Allan gera; o navegador lê o arquivo e manda em lotes (ver
    static/admin-mercado.js e app/mercado_secundario_routes.py). #}
-<h2 style="margin-top:24px;" id="mercado-secundario">Mercado Secundário — importar export de volume</h2>
+<h2 style="margin-top:24px;" id="mercado-secundario">Mercado Secundário — Importar Export de Volume</h2>
 <p class="muted small">
   Suba o export de volume negociado (.xlsx ou .csv). Reimportar um dia que já está na base
   substitui aquele dia, não duplica. Se o Excel avisar que não exportou tudo (corte de 50 mil linhas),
@@ -153,7 +153,7 @@
 {# CAP. LÍQUIDA (29/10/2026): exports diário e mensal de captação dos fundos
    de crédito privado. O nome da gestora vira hash no servidor e não é
    gravado (ver app/captacao.py e static/admin-captacao.js). #}
-<h2 style="margin-top:24px;" id="captacao-liquida">Cap. Líquida — importar exports de captação</h2>
+<h2 style="margin-top:24px;" id="captacao-liquida">Cap. Líquida — Importar Exports de Captação</h2>
 <p class="muted small">
   Suba o export diário (data_anls … cpit_liqa) e/ou o mensal (mes_ref … cpit_liqa_mtd), em .csv — pode
   escolher os dois de uma vez. Cada arquivo substitui o período que ele cobre. O nome das gestoras não é

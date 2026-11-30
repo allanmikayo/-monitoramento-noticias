@@ -283,7 +283,7 @@
           legend: { position: "top", align: "end" },
           tooltip: { callbacks: { label: (it) => ` ${it.dataset.label}: R$ ${Number(it.raw).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} bi` } },
         },
-        scales: { x: { grid: { display: false } }, y: { title: { display: true, text: "R$ bi" } } },
+        scales: { x: { grid: { display: false } }, y: {} },
       },
       plugins: [P.linhaZero],
     });

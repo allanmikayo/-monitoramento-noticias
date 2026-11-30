@@ -186,7 +186,7 @@
       },
       scales: {
         x: { grid: { display: false } },
-        y: { beginAtZero: true, title: { display: true, text: "R$ milhões" }, ticks: { callback: (v) => fmt(v / 1e6) } },
+        y: { beginAtZero: true, ticks: { callback: (v) => fmt(v / 1e6) } },
       },
       onClick: (ev, els) => {
         if (!els.length || estado.foco || estado.nivel === "dia") return;

@@ -262,7 +262,7 @@
             },
           },
         },
-        scales: { y: { title: { display: true, text: "bps" } } },
+        scales: { y: {} },
       }),
     });
     // Período curto (Personalizado de poucas semanas): uma marca por mês
@@ -310,7 +310,7 @@
     const data = await fetchJSON("/api/spreads/movers", paramsComuns({ top: 10 }));
     moversDados = data;
     document.getElementById("movers-sub").textContent =
-      `bps · variação de ${fmtData(data.data_comparacao)} a ${fmtData(data.data_referencia)} (${currentBase}) · clique para ver a série`;
+      `variação em bps de ${fmtData(data.data_comparacao)} a ${fmtData(data.data_referencia)} (${currentBase}) · clique para ver a série`;
     escreverFonte("fonte-movers", "Fonte: Anbima, Debentures.com e Itaú BBA", data.data_referencia);
     renderMovers();
   }
@@ -607,7 +607,7 @@
       options: PADRAO_GRAFICO.eixoData(datasIso, {
         responsive: true,
         plugins: { legend: { display: true, position: "bottom" } },
-        scales: { y: { title: { display: true, text: "bps" } } },
+        scales: { y: {} },
       }),
     });
   }
@@ -718,7 +718,7 @@
     const el = document.getElementById("chart-composicao");
     el.parentElement.querySelector(".muted-msg")?.remove();
     // Título sem a classe (22/10/2026): ela já está no filtro, no topo.
-    document.getElementById("titulo-composicao").textContent = "Evolução da Variação de Spreads";
+    document.getElementById("titulo-composicao").textContent = "Evolução da Variação de Spreads (% da Base)";
 
     const cols = data.snapshots || [];
     const faixas = data.faixas || [];
@@ -800,7 +800,7 @@
 
     const ultima = cols[cols.length - 1];
     document.getElementById("sub-composicao").textContent =
-      `% da base de ativos por faixa · ${currentBase} · ${ultima.n_ativos} papéis na última coluna`;
+      `faixas de variação · ${currentBase} · ${ultima.n_ativos} papéis na última coluna`;
     escreverFonte("fonte-composicao",
       "Fonte: Anbima, Debentures.com e Itaú BBA",
       ultima.data);
@@ -815,7 +815,7 @@
     const el = document.getElementById("chart-dispersao");
     el.parentElement.querySelector(".muted-msg")?.remove();
     const porSpread = modoDispersao === "spread";
-    document.getElementById("titulo-dispersao").textContent = "Spread x Duration";
+    document.getElementById("titulo-dispersao").textContent = "Spread x Duration (bps x Anos)";
 
     const pontos = data.pontos || [];
     if (!pontos.length) {
@@ -919,9 +919,9 @@
     });
 
     document.getElementById("sub-dispersao").textContent = porSpread
-      ? `bps em ${PADRAO_GRAFICO.dataCheia(data.data_referencia)} · ${data.n_ativos} papéis · `
+      ? `${PADRAO_GRAFICO.dataCheia(data.data_referencia)} · ${data.n_ativos} papéis · `
         + `clique num ponto para ver a série`
-      : `bps · ${PADRAO_GRAFICO.dataCheia(data.data_referencia)} vs `
+      : `${PADRAO_GRAFICO.dataCheia(data.data_referencia)} vs `
         + `${PADRAO_GRAFICO.dataCheia(data.data_comparacao)} · ${data.n_ativos} papéis · `
         + `clique num ponto para ver a série`;
     escreverFonte("fonte-dispersao",
@@ -961,7 +961,7 @@
     destroyChart("desagios");
     const el = document.getElementById("chart-desagios");
     el.parentElement.querySelector(".muted-msg")?.remove();
-    document.getElementById("titulo-desagios").textContent = "Maiores Deságios";
+    document.getElementById("titulo-desagios").textContent = "Maiores Deságios (% do PU Par)";
     const papeis = data.papeis || [];
     if (!papeis.length) {
       el.style.display = "none";
@@ -1347,7 +1347,7 @@
       sub.textContent = "—";
       totais.textContent = "";
     } else {
-      sub.textContent = `bps · spread médio ${num1(dados.spread_inicial)} → ${num1(dados.spread_final)} `
+      sub.textContent = `spread médio ${num1(dados.spread_inicial)} → ${num1(dados.spread_final)} `
         + `(${bps2(dados.variacao_bps)} bps) de ${fmtData(dados.data_comparacao)} a ${fmtData(dados.data_referencia)} `
         + `(${currentBase}) · área = tamanho da contribuição · passe o mouse para ver os papéis`;
       totais.textContent = `fecharam ${bps2(dados.total_fechou_bps)} · abriram ${bps2(dados.total_abriu_bps)} · `
@@ -2469,7 +2469,7 @@
     const visiveis = disp.pontos.filter(pontoVisivel).length;
     const nomeNivel = ROTULO_NIVEL_DISP[disp.nivel];
     document.getElementById("disp-titulo").textContent =
-      `${disp.metrica === "spread_medio" ? "Spread Médio" : "Mediana do Spread"} x Duration por ${nomeNivel}`;
+      `${disp.metrica === "spread_medio" ? "Spread Médio" : "Mediana do Spread"} x Duration por ${nomeNivel} (bps x Anos)`;
     const legenda = disp.nivel === "setor" ? "cor = setor"
       : disp.nivel === "ativo" ? "cor = setor, tom = emissor" : `cor = setor, tom = ${nomeNivel.toLowerCase()}`;
     const nota = disp.nivel === "ativo" && disp.metrica === "spread_mediana"
