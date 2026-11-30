@@ -1511,6 +1511,32 @@ captou" e "movimentos" (o filtro de incentivadas ficou).
   `spreads_daily` também refaz o casamento depois de gravar as
   características.
 
+### Mercado Primário enxugado + tabelas do relatório semanal — 30/11/2026
+
+Pedido do Allan (mesma rodada aplicada no hub, em `_hub_itau/creditResearch`,
+que sobe para o Raul depois): saíram estreantes, ticket mediano, a nota
+longa embaixo dos cards, os subtítulos dos gráficos, o "mesmo período do ano
+anterior" no setor, a tabela de taxas das debêntures, "Ficaram no balanço" e
+"Na fila" (as funções `pipeline`/`resumo_pipeline` ficam: o Início usa).
+- Títulos com a unidade, primeira letra maiúscula: "Volume Encerrado por Mês
+  (R$ bilhões)", "Volume por Setor (R$ bilhões)", "Subscritores (%)".
+  Colunas com 40% de espaçamento (`barPercentage` 1/1,4, como o gap width do
+  Excel). Setor e Subscritores com a mesma altura (340 px). Rodapé do setor
+  diz "Setor identificado em X% do volume".
+- Card único "Subscritores (% do volume)": Bancos (consórcio + outras IF) e
+  Fundos e PF.
+- "Maiores Emissões": botões Volume / N° de Ofertas (`emissores` e
+  `emissores_por_ofertas` na mesma resposta), coluna "% Subscrito pelo
+  Consórcio" = só `qtd_bancos_consorcio` (o antigo "% banco" somava outras IF).
+- "Ofertas da Semana / do Mês" (`ofertas_do_periodo`), no formato do
+  relatório semanal: primárias acima de R$ 75 mi, "Aguardando Bookbuilding"
+  (pela data do REQUERIMENTO: a CVM não dá data de registro antes do
+  bookbuilding; oferta viva sem registro também conta como aguardando) e
+  "Registradas" (data de registro). Semana = última segunda a sexta fechada;
+  mês = último mês fechado. As duas vêm prontas; o botão não refaz a consulta.
+- FIDC abre desmarcado (template + `estado.instrumentos` no JS).
+- `export_primario_dashboard.py` publica `requerimento` (coluna nova no fim).
+
 ### Mercado Primário: mais instrumentos + conciliação com ANBIMA/Moody's — 04/11/2026
 
 Pedido do Allan: incluir Notas Comerciais, Notas Promissórias, Letras

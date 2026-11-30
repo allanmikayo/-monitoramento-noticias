@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 GRUPOS = [c for c, _ in queries.GRUPOS]
 CAMPOS = ["numero", "registro", "encerramento", "instrumento", "valor", "emissor", "lider", "status",
           "incentivado", "publico", "investidores", "devedor_curto", "tipo_oferta", *GRUPOS,
-          "quem", "chave", "setor", "grupo", "devedor_cls", "aberta"]
+          "quem", "chave", "setor", "grupo", "devedor_cls", "aberta", "requerimento"]
 EXTRA = ["cnpj_emissor", "nome_lider", "devedor", "regime_distribuicao", "bookbuilding", "sustentavel",
          "emissao", "agente_fiduciario"]
 ANOS_EMISSOES = 3
@@ -99,6 +99,7 @@ def exportar(saida: Path) -> dict:
                 quem.grupo(o),
                 c.devedor if c and c.devedor else None,
                 1 if o.status in STATUS_ABERTO else 0,
+                _iso(o.data_requerimento),
             ])
             extras.append([getattr(o, k) for k in EXTRA])
             if o.instrumento == "DEB" and max(o.data_registro or corte.min, o.data_encerramento or corte.min) >= corte:

@@ -1,16 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Mercado Primário{% endblock %}
 {% block content %}
-{# ABA MERCADO PRIMÁRIO -- reorganizada para crédito em 26/10/2026 (pedido do
-   Allan): quem está emitindo, quanto, de que setor, a que taxa saiu e quem
-   ficou com o papel. Saíram o gráfico de incentivadas, o ranking de
-   coordenadores, "maiores ofertas", "quem mais captou" e "movimentos".
+{# ABA MERCADO PRIMÁRIO -- reorganizada para crédito em 26/10/2026 e enxugada
+   em 30/11/2026 (pedido do Allan): sem estreantes, ticket, taxa das
+   debêntures, "ficaram no balanço" e fila; títulos com a unidade, sem
+   subtítulos explicativos; tabelas "Ofertas da Semana/do Mês" no formato do
+   relatório semanal. FIDC abre desmarcado.
 
    Fontes: ofertas registradas na CVM (Resolução 160, jan/2023 em diante);
-   taxa e prazo das debêntures pelo casamento oferta -> ticker com as
-   características da emissão (debentures.com.br); spread IPCA+ contra a
-   ETTJ IPCA da ANBIMA do dia da emissão; setor pela taxonomia de emissores.
-   Oferta secundária fica fora de todo volume. #}
+   setor pela taxonomia de emissores. Oferta secundária fica fora de todo
+   volume. #}
 
 <div class="page-head">
   <h1 style="margin:0;">Mercado Primário</h1>
@@ -29,7 +28,7 @@
   </div>
   <div class="window-tabs" id="primario-instrumentos">
     {% for sigla, rotulo in instrumentos.items() %}
-    <button class="win-btn active" data-instrumento="{{ sigla }}">{{ rotulo }}</button>
+    <button class="win-btn{% if sigla != 'FID' %} active{% endif %}" data-instrumento="{{ sigla }}">{{ rotulo }}</button>
     {% endfor %}
   </div>
   <div class="window-tabs" id="primario-base"
@@ -46,50 +45,51 @@
   </label>
 </div>
 
-<div class="kpi-row kpi-compacto">
+<div class="kpi-row kpi-compacto kpi-primario">
   <div class="kpi-card kpi-highlight"><span class="kpi-label">VOLUME EMITIDO</span>
-    <span class="kpi-value" id="pk-volume">—</span><span class="kpi-delta muted" id="pk-volume-sub">—</span></div>
+    <span class="kpi-value" id="pk-volume">—</span><span class="kpi-delta muted" id="pk-volume-sub"></span></div>
   <div class="kpi-card"><span class="kpi-label">EMISSORES</span>
-    <span class="kpi-value" id="pk-emissores">—</span><span class="kpi-delta muted" id="pk-emissores-sub">—</span></div>
+    <span class="kpi-value" id="pk-emissores">—</span></div>
   <div class="kpi-card"><span class="kpi-label">OFERTAS</span>
-    <span class="kpi-value" id="pk-ofertas">—</span><span class="kpi-delta muted" id="pk-ticket-sub">ticket mediano —</span></div>
-  <div class="kpi-card"><span class="kpi-label">FICOU COM BANCO</span>
-    <span class="kpi-value" id="pk-encarteirado">—</span><span class="kpi-delta muted">do volume já encerrado</span></div>
-  <div class="kpi-card"><span class="kpi-label">FUNDOS + PESSOA FÍSICA</span>
-    <span class="kpi-value" id="pk-fundos-pf">—</span><span class="kpi-delta muted" id="pk-pf-sub">—</span></div>
+    <span class="kpi-value" id="pk-ofertas">—</span></div>
+  <div class="kpi-card kpi-subscritor"><span class="kpi-label">SUBSCRITORES (% DO VOLUME)</span>
+    <div class="kpi-subscritor-par">
+      <div><span class="kpi-delta muted">Bancos</span><span class="kpi-value" id="pk-encarteirado">—</span></div>
+      <div><span class="kpi-delta muted">Fundos e PF</span><span class="kpi-value" id="pk-fundos-pf">—</span></div>
+    </div></div>
 </div>
-<p class="fonte-visual" style="margin:-4px 0 16px;" id="primario-nota">
-  Valor registrado na oferta, não o efetivamente distribuído. Fonte: CVM (Dados Abertos) e Itaú BBA</p>
 
 <div class="chart-card" style="margin-bottom:16px;">
-  <h2 style="margin:0;" id="titulo-serie">Volume por mês</h2>
-  <p class="muted small" style="margin:2px 0 8px;" id="sub-serie">R$ bilhões</p>
+  <h2 style="margin:0 0 8px;" id="titulo-serie">Volume Encerrado por Mês (R$ bilhões)</h2>
   <canvas id="chart-primario-mes" height="52"></canvas>
   <p class="fonte-visual" id="fonte-primario-mes">Fonte: CVM (Dados Abertos) e Itaú BBA</p>
 </div>
 
 <div class="emissor-duplo" style="margin-bottom:16px;">
   <div class="chart-card">
-    <h2 style="margin:0;">Volume por setor</h2>
-    <p class="muted small" style="margin:2px 0 8px;" id="sub-setores">R$ bilhões · setor de quem deve (em CRI/CRA, o devedor)</p>
-    <div id="setores-wrap" style="position:relative;"><canvas id="chart-primario-setor"></canvas></div>
+    <h2 style="margin:0 0 8px;">Volume por Setor (R$ bilhões)</h2>
+    <div class="primario-grafico-par"><canvas id="chart-primario-setor"></canvas></div>
     <p class="fonte-visual" id="fonte-primario-setor">Fonte: CVM (Dados Abertos) e Itaú BBA</p>
   </div>
   <div class="chart-card">
-    <h2 style="margin:0;">Quem ficou com o papel</h2>
-    <p class="muted small" style="margin:2px 0 8px;">% do volume das ofertas encerradas no trimestre · laranja é o que ficou com instituição financeira</p>
-    <canvas id="chart-primario-dist" height="210"></canvas>
+    <h2 style="margin:0 0 8px;">Subscritores (%)</h2>
+    <div class="primario-grafico-par"><canvas id="chart-primario-dist"></canvas></div>
     <p class="fonte-visual" id="fonte-primario-dist">Fonte: CVM (Dados Abertos) e Itaú BBA</p>
   </div>
 </div>
 
 <div class="chart-card" style="margin-bottom:16px;">
-  <h2 style="margin:0;">Quem está emitindo</h2>
-  <p class="muted small" style="margin:2px 0 8px;">maiores emissores da janela · em CRI e CRA conta o devedor, não a securitizadora · "estreante" = primeira oferta desde jan/2023, onde a base da CVM começa</p>
+  <div class="primario-titulo">
+    <h2 style="margin:0;">Maiores Emissões</h2>
+    <div class="window-tabs" id="primario-ordem">
+      <button class="win-btn active" data-ordem="volume">Volume</button>
+      <button class="win-btn" data-ordem="ofertas">N° de Ofertas</button>
+    </div>
+  </div>
   <div class="tabela-rolagem">
   <table class="table tabela-casa" id="tabela-emissores">
-    <thead><tr><th class="col-texto">Emissor / devedor</th><th class="col-texto">Grupo</th><th class="col-texto">Setor</th>
-      <th>Instr.</th><th>Ofertas</th><th>R$ mn</th><th>% banco</th><th>Última</th></tr></thead>
+    <thead><tr><th class="col-texto">Emissor / Devedor</th><th class="col-texto">Grupo</th><th class="col-texto">Setor</th>
+      <th>Instr.</th><th>Ofertas</th><th>R$ mn</th><th>% Subscrito pelo Consórcio</th></tr></thead>
     <tbody></tbody>
   </table>
   </div>
@@ -97,42 +97,26 @@
 </div>
 
 <div class="chart-card" style="margin-bottom:16px;">
-  <h2 style="margin:0;">Emissões de debêntures: a que taxa saíram</h2>
-  <p class="muted small" style="margin:2px 0 8px;">uma linha por série · spread na emissão: CDI+ é a própria sobretaxa; IPCA+ contra a ETTJ IPCA da ANBIMA do dia da emissão, no prazo do papel · spread hoje: última marcação ANBIMA · Δ positivo = abriu desde a emissão</p>
-  <div class="tabela-rolagem" style="max-height:520px;">
-  <table class="table tabela-casa" id="tabela-emissoes">
-    <thead><tr><th>Data</th><th class="col-texto">Emissor</th><th class="col-texto">Setor</th><th>Ticker</th>
-      <th class="col-texto">Remuneração</th><th>Prazo</th><th>R$ mn</th><th>Spread emissão</th><th>Spread hoje</th><th>Δ bps</th><th>% banco</th></tr></thead>
-    <tbody></tbody>
-  </table>
+  <div class="primario-titulo">
+    <h2 style="margin:0;" id="titulo-relatorio">Ofertas da Semana</h2>
+    <div class="window-tabs" id="primario-periodo">
+      <button class="win-btn active" data-periodo="semana">Última Semana</button>
+      <button class="win-btn" data-periodo="mes">Último Mês</button>
+    </div>
   </div>
-  <p class="fonte-visual" id="fonte-emissoes">Fonte: CVM (Dados Abertos), debentures.com.br, ANBIMA e Itaú BBA</p>
-</div>
-
-<div class="emissor-duplo">
-  <div class="chart-card">
-    <h2 style="margin:0;">Ficaram no balanço</h2>
-    <p class="muted small" style="margin:2px 0 8px;">ofertas encerradas em que bancos (consórcio + outras IF) ficaram com metade ou mais · pouca demanda, papel que tende a voltar ao secundário</p>
-    <div class="tabela-rolagem">
-    <table class="table tabela-casa" id="tabela-balanco">
-      <thead><tr><th>Data</th><th class="col-texto">Emissor</th><th>Instr.</th><th>R$ mn</th><th>% banco</th><th class="col-texto">Líder</th></tr></thead>
+  <div class="primario-relatorio">
+    <h3>Ofertas Aguardando <em>Bookbuilding</em> (<span class="rel-intervalo"></span>) *</h3>
+    <table class="table tabela-relatorio" id="tabela-bookbuilding">
+      <thead><tr><th>Data de<br>Registro</th><th>Instrumento<br>Financeiro</th><th>Emissor / Devedor</th><th>Volume<br>(R$ milhões)</th></tr></thead>
       <tbody></tbody>
     </table>
-    </div>
-    <p class="fonte-visual" id="fonte-balanco">Fonte: CVM (Dados Abertos) e Itaú BBA</p>
-  </div>
-  <div class="chart-card">
-    <h2 style="margin:0;">Na fila</h2>
-    <p class="muted small" style="margin:2px 0 8px;" id="sub-pipeline">registradas e ainda não encerradas</p>
-    <div class="tabela-rolagem">
-    <table class="table tabela-casa" id="tabela-pipeline">
-      <thead><tr><th>Registro</th><th>Dias</th><th class="col-texto">Emissor</th><th class="col-texto">Setor</th><th>Instr.</th>
-        <th>R$ mn</th></tr></thead>
+    <h3>Ofertas Registradas (<span class="rel-intervalo"></span>) *</h3>
+    <table class="table tabela-relatorio" id="tabela-registradas">
+      <thead><tr><th>Data de<br>Registro</th><th>Instrumento<br>Financeiro</th><th>Emissor / Devedor</th><th>Volume<br>(R$ milhões)</th></tr></thead>
       <tbody></tbody>
     </table>
-    </div>
-    <p class="fonte-visual" id="fonte-pipeline">Fonte: CVM (Dados Abertos) e Itaú BBA</p>
   </div>
+  <p class="fonte-visual" id="fonte-relatorio">Fonte: CVM e Itaú BBA. (*) Emissões com volume superior a R$ 75 milhões.</p>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>

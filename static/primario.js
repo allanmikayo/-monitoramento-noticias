@@ -7,6 +7,9 @@
  * bloco por bloco seria pagar várias idas ao banco pela mesma tabela.
  */
 (function () {
+  // 30/11/2026: aba enxugada (sem estreantes, ticket, taxas, "ficaram no
+  // balanço" e fila); tabelas no formato do relatório semanal; FIDC abre
+  // desmarcado; colunas com 40% de espaçamento (como no Excel).
   // 04/11/2026: entraram notas comerciais, notas promissórias, CDCA e CR.
   // Laranja = dívida emitida pela própria empresa; preto e cinzas =
   // securitização. NP e CDCA quase não aparecem (poucas ofertas na base).
@@ -29,7 +32,24 @@
     ["qtd_estrangeiro", "Estrangeiro", "#c9c9c9"],
     ["qtd_outros", "Outros", "#e4e4e4"],
   ];
-  const estado = { janela: "12m", instrumentos: [...ORDEM], incentivada: "", base: "encerramento" };
+  const estado = { janela: "12m", instrumentos: ORDEM.filter((i) => i !== "FID"), incentivada: "", base: "encerramento",
+    ordem: "volume", periodo: "semana" };
+  let ultimo = null;
+  // Colunas com 40% de espaçamento entre elas (gap width do Excel).
+  const COLUNA = { barPercentage: 1 / 1.4, categoryPercentage: 1 };
+  const ROTULO_RELATORIO = { DEB: "Debêntures", NC: "Notas Comerciais", NP: "Notas Promissórias", CPR: "CPR-F",
+    CRI: "CRIs", CRA: "CRAs", CDC: "CDCAs", CR: "CRs", FID: "FIDCs" };
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro",
+    "Outubro", "Novembro", "Dezembro"];
+  const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  // "2026-11-26" -> "26-nov"
+  const diaMes = (iso) => (iso ? `${Number(iso.slice(8, 10))}-${MES_CURTO[Number(iso.slice(5, 7)) - 1]}` : "—");
+  // "23 a 27 de Novembro" / "28 de Outubro a 1 de Novembro"
+  function intervalo(ini, fim) {
+    const d = (x) => Number(x.slice(8, 10));
+    const m = (x) => MESES[Number(x.slice(5, 7)) - 1];
+    return ini.slice(0, 7) === fim.slice(0, 7) ? `${d(ini)} a ${d(fim)} de ${m(fim)}` : `${d(ini)} de ${m(ini)} a ${d(fim)} de ${m(fim)}`;
+  }
   const graficos = {};
 
   const $ = (id) => document.getElementById(id);
@@ -71,7 +91,7 @@
         datasets: [
           ...estado.instrumentos.map((i) => ({
             label: ROTULO[i], data: serie.map((s) => s[i]),
-            backgroundColor: CORES[i], borderRadius: 2, maxBarThickness: 26, order: 2,
+            backgroundColor: CORES[i], borderRadius: 2, ...COLUNA, order: 2,
           })),
           // Média mensal da janela: diz de relance se o mês está acima ou
           // abaixo do ritmo do período.
@@ -87,7 +107,7 @@
         plugins: { legend: { display: true, position: "bottom" } },
         scales: {
           x: { stacked: true },
-          y: { stacked: true, beginAtZero: true, title: { display: true, text: "R$ bi" } },
+          y: { stacked: true, beginAtZero: true },
         },
       }),
     });
@@ -101,85 +121,68 @@
         labels: tri.map((t) => t.trimestre.replace("-", " ")),
         datasets: GRUPOS.map(([campo, rotulo, cor]) => ({
           label: rotulo, data: tri.map((t) => t[campo]),
-          backgroundColor: cor, borderRadius: 2,
+          backgroundColor: cor, borderRadius: 2, ...COLUNA,
         })),
       },
       options: {
-        responsive: true,
+        responsive: true, maintainAspectRatio: false,
         plugins: {
           legend: { display: true, position: "bottom" },
           tooltip: {
             callbacks: {
               label: (i) => `${i.dataset.label}: ${n1(i.parsed.y)}%`,
-              afterBody: (itens) => {
-                const t = tri[itens[0].dataIndex];
-                return `Ficou com banco: ${n1(t.encarteirado)}% · base de ${bi(t.volume)} encerrados`;
-              },
+              afterBody: (itens) => `Base de ${bi(tri[itens[0].dataIndex].volume)} encerrados`,
             },
           },
         },
         scales: {
           x: { stacked: true, grid: { display: false } },
-          y: { stacked: true, beginAtZero: true, max: 100, title: { display: true, text: "% do volume" } },
+          y: { stacked: true, beginAtZero: true, max: 100 },
         },
       },
     });
   }
 
-  // Setor: barra cheia é a janela, contorno é o mesmo período um ano antes.
-  // "Não classificado" fica por último e em cinza -- é o tamanho do que a
-  // taxonomia não cobre, não um setor.
-  function grafSetores(lista, temAnterior) {
+  // Setor: "Não classificado" fica por último e em cinza -- é o tamanho do
+  // que a taxonomia não cobre, não um setor.
+  function grafSetores(lista) {
     destruir("setor");
     const top = lista.filter((s) => s.setor !== "Não classificado").slice(0, 12);
     const nc = lista.find((s) => s.setor === "Não classificado");
     if (nc) top.push(nc);
-    $("setores-wrap").style.height = `${Math.max(160, top.length * 26 + 40)}px`;
-    const datasets = [{
-      label: "Janela", data: top.map((s) => s.volume),
-      backgroundColor: top.map((s) => (s.setor === "Não classificado" ? "#c9c9c9" : "#FF6200")),
-      borderRadius: 2, barPercentage: 0.9, categoryPercentage: 0.8,
-    }];
-    if (temAnterior) datasets.push({
-      label: "Mesmo período, ano anterior", data: top.map((s) => s.volume_anterior),
-      backgroundColor: "transparent", borderColor: "#111111", borderWidth: 1, borderRadius: 2,
-      barPercentage: 0.9, categoryPercentage: 0.8,
-    });
     graficos.setor = new Chart($("chart-primario-setor").getContext("2d"), {
       type: "bar",
-      data: { labels: top.map((s) => s.setor), datasets },
+      data: {
+        labels: top.map((s) => s.setor),
+        datasets: [{
+          label: "Volume emitido", data: top.map((s) => s.volume),
+          backgroundColor: top.map((s) => (s.setor === "Não classificado" ? "#c9c9c9" : "#FF6200")),
+          borderRadius: 2, ...COLUNA,
+        }],
+      },
       options: {
         indexAxis: "y", responsive: true, maintainAspectRatio: false,
         plugins: {
-          legend: { display: temAnterior, position: "bottom" },
+          legend: { display: false },
           tooltip: { callbacks: {
             label: (i) => `${i.dataset.label}: ${bi(i.parsed.x)}`,
             afterBody: (it) => `${n1(top[it[0].dataIndex].share)}% do volume da janela`,
           } },
         },
         scales: {
-          x: { beginAtZero: true, title: { display: true, text: "R$ bi" } },
+          x: { beginAtZero: true },
           y: { grid: { display: false }, ticks: { autoSkip: false } },
         },
       },
     });
   }
 
-  const bps = (v) => (v == null ? "—" : Math.round(v).toLocaleString("pt-BR"));
   const pct = (v) => (v == null ? "—" : `${Math.round(v)}%`);
-  const prazo = (v) => (v == null ? "—" : `${n1(v)}a`);
   const variacao = (v) => {
     if (v == null) return "";
     const p = v * 100;
     return `${p >= 0 ? "+" : ""}${n1(p)}%`;
   };
-  const etiqueta = (t) => `<span class="kpi-tag" style="margin-left:6px;font-size:10px;">${t}</span>`;
-  // Em CRI e CRA o emissor é a securitizadora; quem interessa é o devedor.
-  // Quando a CVM identifica o devedor, ele vira a linha de cima e o veículo
-  // fica embaixo, pequeno.
-  const quemDeve = (o) => (o.devedor && o.devedor !== o.emissor)
-    ? `${esc(o.devedor)}<div class="muted small">via ${esc(o.emissor)}</div>`
-    : esc(o.emissor);
 
   function corpo(id, linhas, montar, vazio) {
     const tb = document.querySelector(`#${id} tbody`);
@@ -188,10 +191,34 @@
       : `<tr><td colspan="${colunas}" class="muted">${vazio}</td></tr>`;
   }
 
+  function desenharEmissores() {
+    const lista = estado.ordem === "ofertas" ? ultimo.emissores_por_ofertas : ultimo.emissores;
+    corpo("tabela-emissores", lista, (e) => `
+      <tr><td class="col-texto">${esc(e.nome)}</td>
+        <td class="col-texto muted small">${esc(e.grupo || "—")}</td>
+        <td class="col-texto">${esc(e.setor)}</td>
+        <td class="muted small">${esc(e.instrumentos.map(SIGLA).join(", "))}</td>
+        <td>${e.ofertas}</td>
+        <td><b>${mn(e.volume)}</b></td>
+        <td>${pct(e.pct_consorcio)}</td></tr>`,
+      "Sem emissores na janela.");
+  }
+
+  function desenharRelatorio() {
+    const r = ultimo.relatorio[estado.periodo];
+    $("titulo-relatorio").textContent = estado.periodo === "semana" ? "Ofertas da Semana" : "Ofertas do Mês";
+    document.querySelectorAll(".rel-intervalo").forEach((el) => { el.textContent = intervalo(r.inicio, r.fim); });
+    const linha = (o) => `<tr><td>${diaMes(o.data)}</td><td>${ROTULO_RELATORIO[o.instrumento] || o.instrumento}</td>
+      <td>${esc((o.nome || "").toLocaleUpperCase("pt-BR"))}</td><td>${mn(o.valor)}</td></tr>`;
+    corpo("tabela-bookbuilding", r.bookbuilding, linha, "Nenhuma oferta aguardando bookbuilding no período.");
+    corpo("tabela-registradas", r.registradas, linha, "Nenhuma oferta registrada no período.");
+  }
+
   async function carregar() {
     const r = await fetch(`/api/primario/dados?${query()}`, { credentials: "same-origin" });
     if (!r.ok) return;
     const d = await r.json();
+    ultimo = d;
     const porRegistro = d.base === "registro";
     const k = d.kpis;
     const temAnterior = k.volume_anterior != null;
@@ -199,101 +226,43 @@
     $("primario-ate").textContent = `Dados até: ${dm(d.disponivel_ate)}`;
 
     $("pk-volume").textContent = bi(k.volume);
-    const vs = temAnterior
-      ? `${variacao(k.variacao)} vs ${bi(k.volume_anterior)} em ${dma(d.inicio_anterior)}–${dma(d.fim_anterior)}`
-      : (porRegistro ? "registrado na janela" : "encerrado na janela");
-    $("pk-volume-sub").textContent = vs;
+    $("pk-volume-sub").textContent = temAnterior
+      ? `${variacao(k.variacao)} vs ${bi(k.volume_anterior)} em ${dma(d.inicio_anterior)}–${dma(d.fim_anterior)}` : "";
     $("pk-volume-sub").className = "kpi-delta " + (k.variacao == null ? "muted" : k.variacao >= 0 ? "cell-fechamento" : "cell-abertura");
     $("pk-emissores").textContent = k.emissores.toLocaleString("pt-BR");
-    $("pk-emissores-sub").textContent = k.estreantes == null ? "desde jan/2023"
-      : `${k.estreantes} estreantes (1ª oferta desde jan/23)`;
     $("pk-ofertas").textContent = k.ofertas.toLocaleString("pt-BR");
-    $("pk-ticket-sub").textContent = `ticket mediano R$ ${mn(k.ticket_mediano)} mn`;
     $("pk-encarteirado").textContent = `${n1(k.encarteirado_pct)}%`;
     $("pk-fundos-pf").textContent = `${n1(k.fundos_pf_pct)}%`;
-    $("pk-pf-sub").textContent = `pessoa física sozinha ${n1(k.pessoa_fisica_pct)}%`;
-    $("primario-nota").textContent =
-      `Volume é o valor registrado na oferta primária (secundária fica fora), não o efetivamente distribuído. `
-      + `Data de ${porRegistro ? "registro na CVM" : "encerramento da oferta"}. `
-      + `Quem ficou com o papel só existe em oferta encerrada e cobre ${bi(k.volume_com_quebra)} da janela. `
-      + `Por encerramento e com todos os instrumentos, a conta é a mesma do "renda fixa" da ANBIMA (e da Moody's, que usa a ANBIMA); `
-      + `a diferença que sobra vem de debêntures que a ANBIMA conta e não estão no arquivo de ofertas da CVM. `
-      + `Fonte: CVM (Dados Abertos) e Itaú BBA`;
 
-    $("titulo-serie").textContent = porRegistro ? "Volume registrado por mês" : "Volume encerrado por mês";
-    $("sub-serie").textContent = `R$ bilhões, pela data de ${porRegistro ? "registro na CVM" : "encerramento da oferta"} · linha tracejada = média mensal da janela`;
+    $("titulo-serie").textContent = porRegistro ? "Volume Registrado por Mês (R$ bilhões)" : "Volume Encerrado por Mês (R$ bilhões)";
 
     grafMensal(d.serie);
-    grafSetores(d.setores, temAnterior);
+    grafSetores(d.setores);
     grafDistribuicao(d.distribuicao);
+    ["fonte-primario-mes", "fonte-primario-dist", "fonte-emissores"].forEach((id) => escreverFonte(id, d.disponivel_ate));
     const nc = d.setores.find((s) => s.setor === "Não classificado");
-    $("sub-setores").textContent = "R$ bilhões · setor de quem deve (em CRI, CRA, CDCA, CR e FIDC, o devedor quando a CVM informa)"
-      + (temAnterior ? " · contorno = mesmo período do ano anterior" : "")
-      + (nc ? ` · ${n1(nc.share)}% do volume sem setor na taxonomia` : "");
-    ["fonte-primario-mes", "fonte-primario-setor", "fonte-primario-dist", "fonte-emissores",
-      "fonte-balanco", "fonte-pipeline"].forEach((id) => escreverFonte(id, d.disponivel_ate));
-    $("fonte-emissoes").textContent =
-      `Fonte: CVM (Dados Abertos), debentures.com.br, ANBIMA e Itaú BBA (dado disponível até ${dm(d.disponivel_ate)})`;
+    $("fonte-primario-setor").textContent = `Setor identificado em ${n1(100 - (nc ? nc.share : 0))}% do volume. `
+      + `Fonte: CVM (Dados Abertos) e Itaú BBA (dado disponível até ${dm(d.disponivel_ate)})`;
+    $("fonte-relatorio").textContent = `Fonte: CVM e Itaú BBA. (*) Emissões com volume superior a R$ 75 milhões. `
+      + `Dado disponível até ${dm(d.disponivel_ate)}.`;
+    desenharEmissores();
+    desenharRelatorio();
+  }
 
-    corpo("tabela-emissores", d.emissores, (e) => `
-      <tr><td class="col-texto">${esc(e.nome)}${e.estreante ? etiqueta("estreante") : ""}</td>
-        <td class="col-texto muted small">${esc(e.grupo || "—")}</td>
-        <td class="col-texto">${esc(e.setor)}</td>
-        <td class="muted small">${esc(e.instrumentos.map(SIGLA).join(", "))}</td>
-        <td class="${e.ofertas > 2 ? "cell-abertura" : ""}">${e.ofertas}</td>
-        <td><b>${mn(e.volume)}</b></td>
-        <td class="${(e.pct_banco ?? 0) >= 50 ? "cell-abertura" : ""}">${pct(e.pct_banco)}</td>
-        <td>${dma(e.ultima)}</td></tr>`,
-      "Sem emissores na janela.");
-
-    // Emissões: uma linha por SÉRIE; a primeira série da oferta carrega
-    // data, emissor e setor, as demais ficam recuadas.
-    const linhasEm = [];
-    d.emissoes.forEach((o) => {
-      const series = o.series.length ? o.series : [null];
-      series.forEach((s, i) => {
-        const prim = i === 0;
-        const delta = s && s.spread_emissao != null && s.spread_atual != null ? s.spread_atual - s.spread_emissao : null;
-        const dica = s ? `${esc(s.indexador || "")} · emitida ${dma(s.data_emissao)}`
-          + (s.data_spread_atual ? ` · ANBIMA de ${dma(s.data_spread_atual)}` : "")
-          + (o.confianca && o.confianca !== "alta" ? ` · casamento de confiança ${o.confianca}` : "")
-          : "a CVM não traz o ticker e esta oferta não casou com nenhuma série do cadastro";
-        linhasEm.push(`<tr title="${dica}" ${prim ? 'class="linha-oferta"' : ""}>
-          <td>${prim ? dma(o.data) : ""}</td>
-          <td class="col-texto">${prim ? esc(o.devedor) : ""}</td>
-          <td class="col-texto muted small">${prim ? esc(o.setor) : ""}</td>
-          <td>${s ? esc(s.codigo) : '<span class="muted">sem ticker</span>'}${o.confianca && o.confianca !== "alta" && s ? ' <span class="muted">?</span>' : ""}</td>
-          <td class="col-texto">${s ? esc(s.remuneracao || "—") : ""}</td>
-          <td>${s ? prazo(s.prazo_anos) : ""}</td>
-          <td>${s ? mn(s.volume ? s.volume / 1e6 : null) : mn(o.valor)}</td>
-          <td><b>${s ? bps(s.spread_emissao) : ""}</b></td>
-          <td>${s ? bps(s.spread_atual) : ""}</td>
-          <td class="${delta == null ? "" : delta > 0 ? "cell-abertura" : "cell-fechamento"}">${delta == null ? "" : (delta > 0 ? "+" : "") + bps(delta)}</td>
-          <td>${prim ? pct(o.pct_banco) : ""}</td></tr>`);
+  // Ordem da tabela e período do relatório não refazem a consulta: os dois
+  // já vêm prontos na mesma resposta.
+  function abasLocais(id, campo, desenhar) {
+    document.querySelectorAll(`#${id} .win-btn`).forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(`#${id} .win-btn`).forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        estado[campo] = b.dataset[campo];
+        if (ultimo) desenhar();
       });
     });
-    document.querySelector("#tabela-emissoes tbody").innerHTML = linhasEm.length ? linhasEm.join("")
-      : '<tr><td colspan="11" class="muted">Sem debêntures na janela (ou o filtro de instrumento tirou DEB).</td></tr>';
-
-    corpo("tabela-balanco", d.balanco, (o) => `
-      <tr title="${esc(o.setor)}"><td>${dma(o.data)}</td><td class="col-texto">${quemDeve(o)}</td>
-        <td>${SIGLA(o.instrumento)}</td><td><b>${mn(o.valor)}</b></td>
-        <td class="cell-abertura">${pct(o.pct_banco)}</td><td class="col-texto">${esc(o.lider)}</td></tr>`,
-      "Nenhuma oferta encerrada com banco majoritário na janela.");
-
-    const rp = d.resumo_pipeline;
-    const porInstr = rp.por_instrumento.map((x) => `${ROTULO[x.instrumento]} ${bi(x.volume)}`).join(" · ");
-    $("sub-pipeline").textContent =
-      `${rp.vivas} ofertas de até 90 dias somando ${bi(rp.volume_vivas)}`
-      + (porInstr ? ` (${porInstr})` : "")
-      + (rp.paradas ? ` · ${rp.paradas} paradas há mais de 90 dias ficam ocultas` : "");
-    corpo("tabela-pipeline", d.pipeline.filter((o) => !o.parada), (o) => `
-      <tr title="${esc(o.status)} · líder ${esc(o.lider)} · público ${esc(o.publico)}">
-        <td>${dma(o.data_registro)}</td><td>${o.dias ?? "—"}</td>
-        <td class="col-texto">${quemDeve(o)}</td><td class="col-texto muted small">${esc(o.setor)}</td>
-        <td>${SIGLA(o.instrumento)}</td><td>${mn(o.valor)}</td></tr>`,
-      "Nenhuma oferta na fila com estes filtros.");
   }
+  abasLocais("primario-ordem", "ordem", desenharEmissores);
+  abasLocais("primario-periodo", "periodo", desenharRelatorio);
 
   function abas(id, campo, rotuloUso) {
     document.querySelectorAll(`#${id} .win-btn`).forEach((b) => {

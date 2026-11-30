@@ -1323,3 +1323,29 @@ a.ic-link:hover { border-color: #ffb27f; box-shadow: 0 3px 12px rgba(0,0,0,.05);
   .ic-grafico { min-width: 0; overflow: hidden; }
   .ic-grafico canvas { max-width: 100%; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Mercado Primário (30/11/2026)                                       */
+/* ------------------------------------------------------------------ */
+.kpi-primario { grid-template-columns: repeat(3, minmax(150px, 1fr)) minmax(260px, 1.6fr); }
+@media (max-width: 900px) { .kpi-primario { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+.kpi-subscritor-par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi-subscritor-par > div { display: flex; flex-direction: column; gap: 2px; }
+.kpi-subscritor-par > div + div { border-left: 1px solid var(--border); padding-left: 10px; }
+.primario-grafico-par { position: relative; height: 340px; }
+.primario-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+/* Tabelas no formato do relatório semanal */
+.primario-relatorio h3 {
+  color: #FF6200; font-size: 1rem; font-weight: 400; margin: 14px 0 10px;
+  padding-bottom: 4px; border-bottom: 1px solid #d8d8d8;
+}
+.tabela-relatorio { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.tabela-relatorio th {
+  background: #000000; color: #ffffff; font-weight: 700; text-align: center;
+  text-transform: none; line-height: 1.15; padding: 5px 8px; font-size: 0.78rem;
+}
+.tabela-relatorio th:nth-child(1) { width: 100px; }
+.tabela-relatorio th:nth-child(2) { width: 150px; }
+.tabela-relatorio th:nth-child(4) { width: 130px; }
+.tabela-relatorio td { text-align: center; color: #000000; padding: 4px 8px; border-bottom: 0; }
+.tabela-relatorio tbody tr:nth-child(even) td { background: #f2f2f2; }

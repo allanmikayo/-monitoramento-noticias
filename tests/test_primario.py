@@ -152,11 +152,12 @@ def test_painel_resume_a_janela(db):
     p = queries.painel(db, janela="tudo", base="registro")
     # Caducada fora: 1,0 + 0,5 (DEB) + 0,3 (CRI) + 0,2 (CRA) = 2,0 bi
     assert p["kpis"]["volume"] == 2.0 and p["kpis"]["ofertas"] == 4
-    assert p["kpis"]["ticket_mediano"] == 400.0
+    assert "ticket_mediano" not in p["kpis"] and "estreantes" not in p["kpis"]   # tirados (30/11/2026)
     # "Dados até" é o registro mais recente que a CVM publicou, mesmo que
     # essa oferta tenha caducado depois -- é data de publicação, não de vida.
     assert p["disponivel_ate"] == "2026-03-12"
     assert "lideres" not in p and "incentivadas" not in p      # tirados a pedido (26/10/2026)
+    assert not {"emissoes", "balanco", "pipeline", "resumo_pipeline"} & set(p)   # tirados (30/11/2026)
     assert p["emissores"][0]["nome"].startswith("CIA SANEAMENTO")
 
 
@@ -187,7 +188,8 @@ def test_emissores_mostram_quem_voltou_ao_mercado(db):
     em = queries.painel(db, janela="tudo", base="registro")["emissores"]
     assert em[0]["nome"] == "CIA SANEAMENTO ALFA S.A." and em[0]["volume"] == 1000.0
     assert em[0]["ofertas"] == 1 and em[0]["instrumentos"] == ["DEB"]
-    assert em[0]["pct_banco"] == 20.0 and em[0]["setor"] == queries.NAO_CLASSIFICADO
+    assert em[0]["setor"] == queries.NAO_CLASSIFICADO and "pct_banco" not in em[0]
+    assert "estreante" not in em[0] and "ultima" not in em[0]
 
 
 def _add(db, n, d, valor, instr="DEB", nome="EMISSORA X S.A.", tipo="PRIMARIA", **kw):
@@ -205,13 +207,12 @@ def test_secundaria_fica_fora_e_compara_com_o_ano_anterior(db):
     p = queries.painel(db, janela="ano", base="registro")
     k = p["kpis"]
     assert k["volume"] == 3.0 and k["volume_anterior"] == 1.0 and k["variacao"] == 2.0
-    # EMISSORA X aparece pela primeira vez em 2026; a VELHA já tinha vindo em 2025.
-    assert k["emissores"] == 2 and k["estreantes"] == 1
-    assert {e["nome"]: e["estreante"] for e in p["emissores"]} == {"EMISSORA X S.A.": True, "VELHA S.A.": False}
-    assert queries.painel(db, janela="tudo", base="registro")["kpis"]["estreantes"] is None
+    assert k["emissores"] == 2
+    assert [s["setor"] for s in p["setores"]] == [queries.NAO_CLASSIFICADO]
+    assert "volume_anterior" not in p["setores"][0]
 
 
-def test_setor_vem_da_classificacao_e_balanco_pega_banco_majoritario(db):
+def test_setor_vem_da_classificacao_e_consorcio_por_emissor(db):
     from app.models import OfertaCVMClassificacao
     db.query(OfertaCVMClassificacao).delete()
     _add(db, 1, date(2026, 6, 1), 2e9, qtd_bancos_consorcio=70, qtd_fundos=30)
@@ -223,8 +224,8 @@ def test_setor_vem_da_classificacao_e_balanco_pega_banco_majoritario(db):
         p = queries.painel(db, janela="ano", base="registro")
         assert [(s["setor"], s["volume"]) for s in p["setores"]] == [("Energia", 2.0), ("Não classificado", 1.0)]
         assert p["emissores"][0]["nome"] == "EMISSORA X" and p["emissores"][0]["grupo"] == "Grupo X"
-        assert [o["numero_requerimento"] for o in p["balanco"]] == ["1"]
-        assert p["balanco"][0]["pct_banco"] == 70.0
+        assert p["emissores"][0]["pct_consorcio"] == 70.0
+        assert p["emissores"][1]["pct_consorcio"] == 0.0
     finally:
         db.query(OfertaCVMClassificacao).delete()
         db.commit()
@@ -353,7 +354,7 @@ def test_pagina_e_api_respondem(cliente, db):
     assert "/static/primario.js?v=" in pagina.text and "Mercado Primário" in pagina.text
     dados = cliente.get("/api/primario/dados?janela=tudo&base=registro").json()
     assert dados["kpis"]["ofertas"] == 4 and dados["janela"] == "tudo"
-    assert "distribuicao" in dados and "emissores" in dados and "emissoes" in dados and "setores" in dados
+    assert {"distribuicao", "emissores", "emissores_por_ofertas", "setores", "relatorio"} <= set(dados)
 
 
 def test_api_recusa_filtro_invalido(cliente):
@@ -426,3 +427,50 @@ def test_padrao_e_por_encerramento(db):
     """04/11/2026: a aba abre por encerramento, o mesmo critério da ANBIMA."""
     coleta.coletar(db, conteudo_zip=_zip())
     assert queries.painel(db, janela="tudo")["base"] == "encerramento"
+
+
+# ---------------------- Ofertas da Semana / do Mês (30/11/2026) -------------
+
+def test_periodo_do_relatorio():
+    p = queries.periodo_relatorio
+    assert p("semana", date(2026, 11, 30)) == (date(2026, 11, 23), date(2026, 11, 27))
+    assert p("semana", date(2026, 11, 27)) == (date(2026, 11, 23), date(2026, 11, 27))
+    assert p("semana", date(2026, 11, 29)) == (date(2026, 11, 23), date(2026, 11, 27))
+    assert p("semana", date(2026, 11, 26)) == (date(2026, 11, 16), date(2026, 11, 20))
+    assert p("mes", date(2026, 11, 30)) == (date(2026, 11, 1), date(2026, 11, 30))
+    assert p("mes", date(2026, 11, 19)) == (date(2026, 10, 1), date(2026, 10, 31))
+    assert p("mes", date(2026, 1, 10)) == (date(2025, 12, 1), date(2025, 12, 31))
+    assert p("mes", date(2026, 12, 31)) == (date(2026, 12, 1), date(2026, 12, 31))
+
+
+def _viva(db, n, valor, instr="DEB", nome="X S.A.", status="Registro Concedido", registro=None,
+          requerimento=None, tipo="PRIMARIA"):
+    db.add(OfertaCVM(numero_requerimento=str(n), data_registro=registro, data_requerimento=requerimento,
+                     status=status, instrumento=instr, valor_total=valor, nome_emissor=nome, tipo_oferta=tipo))
+
+
+def test_ofertas_da_semana_no_formato_do_relatorio(db):
+    _viva(db, 1, 8e8, nome="METRO SA", status="Aguardando Bookbuilding", requerimento=date(2026, 11, 24))
+    _viva(db, 2, 1.05e8, instr="CRI", nome="OPEA", status="Aguardando Bookbuilding", requerimento=date(2026, 11, 26))
+    _viva(db, 3, 5e7, instr="CRI", nome="PEQUENA", status="Aguardando Bookbuilding", requerimento=date(2026, 11, 26))
+    _viva(db, 4, 9e8, nome="ANTIGA", status="Aguardando Bookbuilding", requerimento=date(2026, 10, 2))
+    # viva e sem registro: a CVM só registra depois do bookbuilding
+    _viva(db, 5, 2e8, nome="SEM DATA", requerimento=None)
+    _viva(db, 6, 1.63e8, nome="HALEX", registro=date(2026, 11, 25), requerimento=date(2026, 11, 20))
+    _add(db, 7, date(2026, 11, 26), 5.27e8, instr="CRI", nome="SAFIRA")
+    _viva(db, 8, 3e8, nome="SECUNDARIA", registro=date(2026, 11, 26), tipo="SECUNDARIA")
+    _viva(db, 9, 7.5e7, nome="NO LIMITE", registro=date(2026, 11, 23))
+    _viva(db, 10, 4e8, nome="CADUCOU", status="Registro Caducado", registro=date(2026, 11, 24))
+    _viva(db, 11, 2e8, nome="OUTUBRO", registro=date(2026, 10, 15))
+    db.commit()
+    r = queries.ofertas_do_periodo(db, date(2026, 11, 30))
+    sem = r["semana"]
+    assert (sem["inicio"], sem["fim"]) == ("2026-11-23", "2026-11-27")
+    assert [(o["data"], o["nome"], o["valor"]) for o in sem["bookbuilding"]] == [
+        ("2026-11-26", "OPEA", 105), ("2026-11-24", "METRO SA", 800), (None, "SEM DATA", 200)]
+    assert [(o["data"], o["nome"], o["valor"]) for o in sem["registradas"]] == [
+        ("2026-11-26", "SAFIRA", 527), ("2026-11-25", "HALEX", 163)]
+    assert [o["nome"] for o in r["mes"]["registradas"]] == ["SAFIRA", "HALEX"]
+    so_deb = queries.ofertas_do_periodo(db, date(2026, 11, 19), instrumentos=["DEB"])
+    assert [o["nome"] for o in so_deb["mes"]["registradas"]] == ["OUTUBRO"]
+    assert [o["nome"] for o in so_deb["mes"]["bookbuilding"]] == ["ANTIGA", "SEM DATA"]

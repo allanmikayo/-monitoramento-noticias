@@ -120,14 +120,6 @@ def _bi(valor: float) -> float:
     return round((valor or 0) / 1e9, 3)
 
 
-def _mediana(valores: list[float]) -> float:
-    if not valores:
-        return 0.0
-    v = sorted(valores)
-    meio = len(v) // 2
-    return v[meio] if len(v) % 2 else (v[meio - 1] + v[meio]) / 2
-
-
 def _distribuicao(linhas) -> tuple[dict, float]:
     """Volume por grupo de investidor, só nas ofertas JÁ ENCERRADAS.
 
@@ -292,9 +284,11 @@ def movimentos(db: Session, dias: int = 30, instrumentos=()) -> list[dict]:
 
 
 NAO_CLASSIFICADO = "Não classificado"
-LIMIAR_BALANCO = 50.0    # % da oferta com banco para "ficou no balanço"
 TOP_EMISSORES = 25
-TETO_EMISSOES = 80
+# Tabelas "Ofertas da Semana/do Mês", no formato do relatório semanal do
+# Allan (30/11/2026): só oferta primária ACIMA de R$ 75 milhões.
+MINIMO_RELATORIO = 75e6
+STATUS_BOOKBUILDING = "Aguardando Bookbuilding"
 
 
 def _janela_anterior(janela: str, inicio: date | None, fim: date) -> tuple[date | None, date | None]:
@@ -319,11 +313,21 @@ def _classificacao(db: Session) -> dict:
         return {}
 
 
-def _pct_banco(r) -> float | None:
+def _pct_de(r, grupos) -> float | None:
     soma = sum(getattr(r, c) or 0 for c, _ in GRUPOS)
     if not soma or not r.data_encerramento:
         return None
-    return round(sum(getattr(r, c) or 0 for c in GRUPOS_BANCO) / soma * 100, 1)
+    return round(sum(getattr(r, c) or 0 for c in grupos) / soma * 100, 1)
+
+
+def _pct_banco(r) -> float | None:
+    """% da oferta com bancos (consórcio + outras instituições financeiras)."""
+    return _pct_de(r, GRUPOS_BANCO)
+
+
+def _pct_consorcio(r) -> float | None:
+    """% da oferta com os bancos do consórcio."""
+    return _pct_de(r, ("qtd_bancos_consorcio",))
 
 
 class _Quem:
@@ -354,10 +358,9 @@ def _dentro(r, campo: str, inicio: date | None, fim: date | None) -> bool:
     return d is not None and (inicio is None or d >= inicio) and (fim is None or d <= fim)
 
 
-def _kpis(linhas, anteriores, estreantes: set | None, quem: _Quem) -> dict:
+def _kpis(linhas, anteriores, quem: _Quem) -> dict:
     total = sum(r.valor_total or 0 for r in linhas)
     total_ant = sum(r.valor_total or 0 for r in anteriores) if anteriores is not None else None
-    valores = [r.valor_total for r in linhas if r.valor_total]
     por_grupo, coberto = _distribuicao(linhas)
     banco = sum(por_grupo[c] for c in GRUPOS_BANCO)
     emissores = {quem.chave(r) for r in linhas}
@@ -366,9 +369,7 @@ def _kpis(linhas, anteriores, estreantes: set | None, quem: _Quem) -> dict:
         "volume_anterior": _bi(total_ant) if total_ant is not None else None,
         "variacao": (round(total / total_ant - 1, 4) if total_ant else None),
         "ofertas": len(linhas),
-        "ticket_mediano": round(_mediana(valores) / 1e6, 1),
         "emissores": len(emissores),
-        "estreantes": len(emissores & estreantes) if estreantes is not None else None,
         "encarteirado_pct": round(banco / coberto * 100, 1) if coberto else 0.0,
         "fundos_pf_pct": round((por_grupo["qtd_fundos"] + por_grupo["qtd_pessoa_natural"])
                                / coberto * 100, 1) if coberto else 0.0,
@@ -378,131 +379,127 @@ def _kpis(linhas, anteriores, estreantes: set | None, quem: _Quem) -> dict:
     }
 
 
-def _setores(linhas, anteriores, quem: _Quem) -> list[dict]:
-    atual, ant = collections.Counter(), collections.Counter()
+def _setores(linhas, quem: _Quem) -> list[dict]:
+    atual = collections.Counter()
     for r in linhas:
         atual[quem.setor(r)] += r.valor_total or 0
-    for r in anteriores or []:
-        ant[quem.setor(r)] += r.valor_total or 0
     total = sum(atual.values())
-    saida = [{"setor": s, "volume": _bi(v), "volume_anterior": _bi(ant[s]) if anteriores is not None else None,
-              "share": round(v / total * 100, 1) if total else 0.0}
+    saida = [{"setor": s, "volume": _bi(v), "share": round(v / total * 100, 1) if total else 0.0}
              for s, v in atual.most_common()]
     # "Não classificado" vai para o fim: é o tamanho do que não sabemos.
     saida.sort(key=lambda x: (x["setor"] == NAO_CLASSIFICADO, -x["volume"]))
     return saida
 
 
-def _emissores(linhas, estreantes: set | None, quem: _Quem, campo: str, top: int) -> list[dict]:
+def _emissores(linhas, quem: _Quem, ordem: str = "volume", top: int = TOP_EMISSORES) -> list[dict]:
+    """Maiores emissões da janela (em CRI/CRA, o devedor), por volume ou por
+    número de ofertas; empate no outro critério."""
     acc: dict[str, dict] = {}
     for r in linhas:
         k = quem.chave(r)
         e = acc.setdefault(k, {"nome": quem.nome(r), "grupo": quem.grupo(r), "setor": quem.setor(r),
                                "volume": 0.0, "ofertas": 0, "instrumentos": set(),
-                               "_banco": 0.0, "_coberto": 0.0, "ultima": None})
+                               "_cons": 0.0, "_coberto": 0.0})
         v = r.valor_total or 0
         e["volume"] += v
         e["ofertas"] += 1
         e["instrumentos"].add(r.instrumento)
-        pb = _pct_banco(r)
-        if pb is not None and v:
-            e["_banco"] += pb * v
+        pc = _pct_consorcio(r)
+        if pc is not None and v:
+            e["_cons"] += pc * v
             e["_coberto"] += v
-        d = getattr(r, campo)
-        if d and (e["ultima"] is None or d > e["ultima"]):
-            e["ultima"] = d
         if e["setor"] == NAO_CLASSIFICADO and quem.setor(r) != NAO_CLASSIFICADO:
             e["setor"] = quem.setor(r)
         if not e["grupo"]:
             e["grupo"] = quem.grupo(r)
-    saida = []
-    for k, e in sorted(acc.items(), key=lambda kv: -kv[1]["volume"])[:top]:
-        saida.append({
-            "nome": e["nome"], "grupo": e["grupo"], "setor": e["setor"],
-            "volume": round(e["volume"] / 1e6, 1), "ofertas": e["ofertas"],
-            "instrumentos": sorted(e["instrumentos"]),
-            "pct_banco": round(e["_banco"] / e["_coberto"], 1) if e["_coberto"] else None,
-            "estreante": bool(estreantes is not None and k in estreantes),
-            "ultima": e["ultima"].isoformat() if e["ultima"] else None,
-        })
+    if ordem == "ofertas":
+        chave = lambda e: (-e["ofertas"], -e["volume"])  # noqa: E731
+    else:
+        chave = lambda e: (-e["volume"], -e["ofertas"])  # noqa: E731
+    return [{
+        "nome": e["nome"], "grupo": e["grupo"], "setor": e["setor"],
+        "volume": round(e["volume"] / 1e6, 1), "ofertas": e["ofertas"],
+        "instrumentos": sorted(e["instrumentos"]),
+        "pct_consorcio": round(e["_cons"] / e["_coberto"], 1) if e["_coberto"] else None,
+    } for e in sorted(acc.values(), key=chave)[:top]]
+
+
+def periodo_relatorio(periodo: str, hoje: date) -> tuple[date, date]:
+    """Semana: a última semana fechada (segunda a sexta, com a sexta até
+    `hoje`). Mês: o último mês fechado (o mês de `hoje` só conta se `hoje`
+    for o último dia dele)."""
+    if periodo == "semana":
+        sexta = hoje - timedelta(days=(hoje.weekday() - 4) % 7)
+        return sexta - timedelta(days=4), sexta
+    if (hoje + timedelta(days=1)).day == 1:
+        ref = hoje
+    else:
+        ref = date(hoje.year, hoje.month, 1) - timedelta(days=1)
+    fim = date(ref.year + (ref.month == 12), ref.month % 12 + 1, 1) - timedelta(days=1)
+    return date(ref.year, ref.month, 1), fim
+
+
+def _aguardando_bookbuilding(r) -> bool:
+    """A CVM só dá o registro depois do bookbuilding: oferta viva sem data
+    de registro ainda está aguardando."""
+    return r.status == STATUS_BOOKBUILDING or (
+        r.status in STATUS_ABERTO and not r.data_registro and not r.data_encerramento)
+
+
+def ofertas_do_periodo(db: Session, hoje: date, instrumentos=(), incentivada: str = "",
+                       cls: dict | None = None) -> dict:
+    """As duas tabelas do relatório semanal, para a última semana e o último
+    mês: ofertas aguardando bookbuilding (pela data do requerimento) e
+    ofertas registradas (pela data de registro), primárias, acima de R$ 75
+    milhões, mais recentes primeiro."""
+    quem = _Quem(cls if cls is not None else _classificacao(db))
+    q = select(*_COLUNAS, OfertaCVM.data_requerimento).where(
+        OfertaCVM.status.not_in(STATUS_MORTO), OfertaCVM.valor_total > MINIMO_RELATORIO,
+        or_(OfertaCVM.tipo_oferta.is_(None), OfertaCVM.tipo_oferta != "SECUNDARIA"),
+    )
+    if instrumentos:
+        q = q.where(OfertaCVM.instrumento.in_(instrumentos))
+    if incentivada in ("S", "N"):
+        q = q.where(OfertaCVM.incentivado == incentivada)
+    linhas = db.execute(q).all()
+
+    def linha(r, d):
+        return {"numero_requerimento": r.numero_requerimento, "data": d.isoformat() if d else None,
+                "instrumento": r.instrumento, "nome": quem.nome(r),
+                "valor": round((r.valor_total or 0) / 1e6)}
+
+    def ordem(o):
+        return (o["data"] or "", o["valor"])
+
+    saida = {}
+    for periodo in ("semana", "mes"):
+        ini, fim = periodo_relatorio(periodo, hoje)
+        dentro = lambda d: d is not None and ini <= d <= fim  # noqa: E731
+        book = [linha(r, r.data_requerimento) for r in linhas if _aguardando_bookbuilding(r)
+                and (r.data_requerimento is None or dentro(r.data_requerimento))]
+        reg = [linha(r, r.data_registro) for r in linhas if not _aguardando_bookbuilding(r)
+               and dentro(r.data_registro)]
+        saida[periodo] = {"inicio": ini.isoformat(), "fim": fim.isoformat(),
+                          "bookbuilding": sorted(book, key=ordem, reverse=True),
+                          "registradas": sorted(reg, key=ordem, reverse=True)}
     return saida
-
-
-def _oferta(r, quem: _Quem, campo: str) -> dict:
-    d = getattr(r, campo) or r.data_registro
-    return {
-        "numero_requerimento": r.numero_requerimento,
-        "data": d.isoformat() if d else None,
-        "devedor": quem.nome(r), "emissor": r.nome_emissor, "setor": quem.setor(r),
-        "instrumento": r.instrumento, "valor": round((r.valor_total or 0) / 1e6, 1),
-        "lider": r.lider or "—", "pct_banco": _pct_banco(r), "status": r.status,
-        "investidores": r.n_investidores,
-    }
-
-
-def _emissoes_debentures(db: Session, linhas, quem: _Quem, campo: str) -> list[dict]:
-    from .emissoes import series_por_oferta
-
-    debs = sorted((r for r in linhas if r.instrumento == "DEB"),
-                  key=lambda r: getattr(r, campo) or date.min, reverse=True)[:TETO_EMISSOES]
-    try:
-        series = series_por_oferta(db, [r.numero_requerimento for r in debs])
-    except Exception:   # tabelas do casamento ainda não existem
-        db.rollback()
-        series = {}
-    saida = []
-    for r in debs:
-        o = _oferta(r, quem, campo)
-        s = series.get(r.numero_requerimento) or {}
-        o["confianca"] = s.get("confianca")
-        o["series"] = s.get("series", [])
-        saida.append(o)
-    return saida
-
-
-def _balanco(linhas, quem: _Quem, campo: str, top: int) -> list[dict]:
-    """Ofertas em que banco (consórcio + outras IF) ficou com metade ou
-    mais: não houve demanda e o papel tende a voltar ao secundário."""
-    sel = [r for r in linhas if (_pct_banco(r) or 0) >= LIMIAR_BALANCO]
-    sel.sort(key=lambda r: -(r.valor_total or 0))
-    return [_oferta(r, quem, campo) for r in sel[:top]]
 
 
 def painel(db: Session, *, janela: str = "12m", instrumentos=(), incentivada: str = "",
-           base: str = "encerramento", top: int = TOP_PADRAO) -> dict:
-    """Tudo que a aba mostra, numa consulta só (26/10/2026: reorganizada
-    para crédito -- quem emitiu, quanto, de que setor, a que taxa e quem
-    ficou com o papel)."""
+           base: str = "encerramento") -> dict:
+    """Tudo que a aba mostra, numa consulta só (reorganizada para crédito em
+    26/10/2026; enxugada em 30/11/2026: sem estreantes, ticket, taxa das
+    debêntures, "ficaram no balanço" e fila -- entraram as tabelas no
+    formato do relatório semanal)."""
     hoje = _hoje(db)
     inicio, fim = janela_para_datas(janela, hoje)
     campo = "data_encerramento" if base == "encerramento" else "data_registro"
-    # Uma consulta para tudo: a janela, a do ano anterior e o histórico que
-    # diz quem é estreante saem das mesmas linhas.
     todas = _linhas(db, None, fim, instrumentos, incentivada, base)
     cls = _classificacao(db)
     quem = _Quem(cls)
     linhas = [r for r in todas if _dentro(r, campo, inicio, fim)]
     ini_ant, fim_ant = _janela_anterior(janela, inicio, fim)
     anteriores = [r for r in todas if _dentro(r, campo, ini_ant, fim_ant)] if ini_ant else None
-
-    # Estreante = primeira oferta (de qualquer instrumento) desde jan/2023,
-    # que é onde a base da CVM começa. Na janela "tudo" a ideia não existe.
-    estreantes = None
-    if inicio is not None:
-        historico = _linhas(db, None, fim, (), "", base) if (instrumentos or incentivada) else todas
-        primeira: dict[str, date] = {}
-        for r in historico:
-            d, k = getattr(r, campo), quem.chave(r)
-            if d and (k not in primeira or d < primeira[k]):
-                primeira[k] = d
-        estreantes = {k for k, d in primeira.items() if d >= inicio}
-
-    fila = pipeline(db, instrumentos, hoje)
-    for o in fila:
-        c = cls.get(o["numero_requerimento"])
-        o["setor"] = (c.setor if c and c.setor else None) or NAO_CLASSIFICADO
-        if c and c.devedor:
-            o["devedor"] = c.devedor
     ultima_coleta = db.scalar(select(func.max(OfertaCVM.atualizado_em)))
     return {
         "janela": janela,
@@ -513,13 +510,11 @@ def painel(db: Session, *, janela: str = "12m", instrumentos=(), incentivada: st
         "disponivel_ate": hoje.isoformat(),
         "ultima_coleta": ultima_coleta.isoformat() if ultima_coleta else None,
         "classificacao_disponivel": bool(cls),
-        "kpis": _kpis(linhas, anteriores, estreantes, quem),
+        "kpis": _kpis(linhas, anteriores, quem),
         "serie": _serie_mensal(linhas, inicio, fim, base),
-        "setores": _setores(linhas, anteriores, quem),
-        "emissores": _emissores(linhas, estreantes, quem, campo, TOP_EMISSORES),
-        "emissoes": _emissoes_debentures(db, linhas, quem, campo),
-        "balanco": _balanco(linhas, quem, campo, top),
+        "setores": _setores(linhas, quem),
+        "emissores": _emissores(linhas, quem, "volume"),
+        "emissores_por_ofertas": _emissores(linhas, quem, "ofertas"),
         "distribuicao": _distribuicao_trimestral(linhas),
-        "pipeline": fila,
-        "resumo_pipeline": resumo_pipeline(fila),
+        "relatorio": ofertas_do_periodo(db, hoje, instrumentos, incentivada, cls),
     }
