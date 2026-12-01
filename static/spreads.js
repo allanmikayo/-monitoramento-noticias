@@ -2253,8 +2253,9 @@
       it.n += 1;
     });
     const setores = [...porSetor.values()].sort((a, b) => b.estoque - a.estoque);
+    setores.forEach((s) => { s.itens = [...s.itens.values()].sort((a, b) => b.estoque - a.estoque); });
     const umSetor = disp.nivel !== "setor"
-      && setores.filter((s) => !disp.setoresOcultos.has(s.setor)).length === 1;
+      && setores.filter((s) => !setorApagado(s)).length === 1;
     // Cores novas vão para os setores ainda sem cor, na ordem de estoque.
     setores.forEach((s) => {
       if (!disp.corSetor.has(s.setor)) {
@@ -2262,15 +2263,21 @@
         disp.corSetor.set(s.setor, COR_NEUTRA_SETOR[s.setor] || PALETA_SETOR[usadas % PALETA_SETOR.length]);
       }
       s.cor = disp.corSetor.get(s.setor);
-      s.itens = [...s.itens.values()].sort((a, b) => b.estoque - a.estoque);
       const n = s.itens.length;
       s.itens.forEach((it, i) => {
-        if (umSetor && !disp.setoresOcultos.has(s.setor)) it.cor = PALETA_ITENS[i % PALETA_ITENS.length];
+        if (umSetor && !setorApagado(s)) it.cor = PALETA_ITENS[i % PALETA_ITENS.length];
         else it.cor = disp.nivel === "setor" || n === 1 ? s.cor : misturarBranco(s.cor, (i / (n - 1)) * 0.62);
       });
       s.tom = new Map(s.itens.map((it) => [it.chave, it.cor]));
     });
     return setores;
+  }
+
+  // Setor sem nenhum item na tela: desmarcado na lista, ou com todos os
+  // itens desmarcados um a um.
+  function setorApagado(s) {
+    return disp.setoresOcultos.has(s.setor)
+      || (s.itens.length > 0 && s.itens.every((it) => disp.itensOcultos.has(it.chave)));
   }
 
   function pontoVisivel(p) {
@@ -2308,8 +2315,8 @@
       const aberto = comItens && (disp.abertos.has(s.setor) || (termo && itensBusca.length && !casaSetor));
       const nItens = s.itens.length;
       const linha = document.createElement("div");
-      linha.className = "disp-linha" + (disp.setoresOcultos.has(s.setor) ? " oculto" : "");
-      linha.title = disp.setoresOcultos.has(s.setor) ? "Mostrar o setor" : "Esconder o setor";
+      linha.className = "disp-linha" + (setorApagado(s) ? " oculto" : "");
+      linha.title = setorApagado(s) ? "Mostrar o setor" : "Esconder o setor";
       linha.innerHTML = (comItens
           ? `<button type="button" class="disp-abrir" aria-expanded="${aberto ? "true" : "false"}" aria-label="Ver itens">▸</button>`
           : "")
@@ -2322,8 +2329,10 @@
           desenharListaDisp(setores);
           return;
         }
-        if (disp.setoresOcultos.has(s.setor)) disp.setoresOcultos.delete(s.setor);
-        else disp.setoresOcultos.add(s.setor);
+        if (setorApagado(s)) {
+          disp.setoresOcultos.delete(s.setor);
+          s.itens.forEach((x) => disp.itensOcultos.delete(x.chave));   // liga o setor inteiro
+        } else disp.setoresOcultos.add(s.setor);
         atualizarDisp();
       });
       bloco.appendChild(linha);
@@ -2332,16 +2341,22 @@
         itens.className = "disp-itens";
         (termo && !casaSetor ? itensBusca : itensOrdem).forEach((it) => {
           const l = document.createElement("div");
-          const oculto = disp.itensOcultos.has(it.chave);
+          // Setor desmarcado = todos os itens dele desmarcados (01/12/2026).
+          const setorOculto = disp.setoresOcultos.has(s.setor);
+          const oculto = setorOculto || disp.itensOcultos.has(it.chave);
           l.className = "disp-linha" + (oculto ? " oculto" : "");
           l.title = it.chave;
           l.innerHTML = `<span class="disp-cor" style="background:${it.cor}"></span>`
             + `<span class="disp-nome">${escHtml(it.chave)}</span>`
             + (disp.nivel === "ativo" ? `<span class="disp-n">${it.n}</span>` : "");
           l.addEventListener("click", () => {
-            if (oculto) {
+            if (setorOculto) {
+              // Setor desmarcado: ligar um item liga só ele, não o setor inteiro.
+              disp.setoresOcultos.delete(s.setor);
+              s.itens.forEach((x) => { if (x.chave !== it.chave) disp.itensOcultos.add(x.chave); });
               disp.itensOcultos.delete(it.chave);
-              disp.setoresOcultos.delete(s.setor);   // ligar um item liga o setor
+            } else if (oculto) {
+              disp.itensOcultos.delete(it.chave);
             } else {
               disp.itensOcultos.add(it.chave);
             }
@@ -2478,7 +2493,7 @@
     const nomeNivel = ROTULO_NIVEL_DISP[disp.nivel];
     document.getElementById("disp-titulo").textContent =
       `${disp.metrica === "spread_medio" ? "Spread Médio" : "Mediana do Spread"} x Duration por ${nomeNivel} (bps x Anos)`;
-    const umSetor = disp.nivel !== "setor" && setores.filter((s) => !disp.setoresOcultos.has(s.setor)).length === 1;
+    const umSetor = disp.nivel !== "setor" && setores.filter((s) => !setorApagado(s)).length === 1;
     const legenda = disp.nivel === "setor" ? "cor = setor"
       : umSetor ? `cor = ${disp.nivel === "ativo" ? "emissor" : nomeNivel.toLowerCase()}`
       : disp.nivel === "ativo" ? "cor = setor, tom = emissor" : `cor = setor, tom = ${nomeNivel.toLowerCase()}`;
