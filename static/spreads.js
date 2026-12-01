@@ -2209,6 +2209,11 @@
   const COR_NEUTRA_SETOR = { "Sem classificação": "#9AA0A6", "Outros": "#B8BEC4" };
   const ROTULO_NIVEL_DISP = { ativo: "Ativo", emissor: "Emissor", grupo: "Grupo Econômico",
                               setor: "Setor", subsetor: "Subsetor" };
+  // UM SETOR SÓ NA TELA (01/12/2026, pedido do Allan): os itens ganham cores
+  // diferentes em vez de tons da cor do setor. Ordem por estoque; a partir
+  // da 21ª cor repete.
+  const PALETA_ITENS = [...PALETA_SETOR.slice(0, 11), "#E9A23B", "#17A589", "#9B59B6", "#2E86C1",
+                        "#A04000", "#6C7A89", "#F1948A", "#145A32", "#1B2631"];
   const MAX_ROTULOS_DISP = 40;
   const disp = {
     classe: document.querySelector("#disp-classe-tabs .win-btn.active")?.dataset.classe || "IPCA + Incentivadas",
@@ -2248,6 +2253,8 @@
       it.n += 1;
     });
     const setores = [...porSetor.values()].sort((a, b) => b.estoque - a.estoque);
+    const umSetor = disp.nivel !== "setor"
+      && setores.filter((s) => !disp.setoresOcultos.has(s.setor)).length === 1;
     // Cores novas vão para os setores ainda sem cor, na ordem de estoque.
     setores.forEach((s) => {
       if (!disp.corSetor.has(s.setor)) {
@@ -2258,7 +2265,8 @@
       s.itens = [...s.itens.values()].sort((a, b) => b.estoque - a.estoque);
       const n = s.itens.length;
       s.itens.forEach((it, i) => {
-        it.cor = disp.nivel === "setor" || n === 1 ? s.cor : misturarBranco(s.cor, (i / (n - 1)) * 0.62);
+        if (umSetor && !disp.setoresOcultos.has(s.setor)) it.cor = PALETA_ITENS[i % PALETA_ITENS.length];
+        else it.cor = disp.nivel === "setor" || n === 1 ? s.cor : misturarBranco(s.cor, (i / (n - 1)) * 0.62);
       });
       s.tom = new Map(s.itens.map((it) => [it.chave, it.cor]));
     });
@@ -2470,8 +2478,11 @@
     const nomeNivel = ROTULO_NIVEL_DISP[disp.nivel];
     document.getElementById("disp-titulo").textContent =
       `${disp.metrica === "spread_medio" ? "Spread Médio" : "Mediana do Spread"} x Duration por ${nomeNivel} (bps x Anos)`;
+    const umSetor = disp.nivel !== "setor" && setores.filter((s) => !disp.setoresOcultos.has(s.setor)).length === 1;
     const legenda = disp.nivel === "setor" ? "cor = setor"
+      : umSetor ? `cor = ${disp.nivel === "ativo" ? "emissor" : nomeNivel.toLowerCase()}`
       : disp.nivel === "ativo" ? "cor = setor, tom = emissor" : `cor = setor, tom = ${nomeNivel.toLowerCase()}`;
+    rotuloTodosDisp();
     const nota = disp.nivel === "ativo" && disp.metrica === "spread_mediana"
       ? " · no nível Ativo média e mediana são o próprio spread do papel" : "";
     document.getElementById("disp-sub").textContent =
@@ -2529,12 +2540,17 @@
   });
 
   document.getElementById("disp-busca").addEventListener("input", () => desenharListaDisp(estruturaDisp()));
-  document.getElementById("disp-mostrar-todos").addEventListener("click", () => {
-    disp.setoresOcultos.clear(); disp.itensOcultos.clear();
-    atualizarDisp();
-  });
-  document.getElementById("disp-esconder-todos").addEventListener("click", () => {
-    estruturaDisp().forEach((s) => disp.setoresOcultos.add(s.setor));
+  // Um botão só (01/12/2026, pedido do Allan): "Desmarcar todos" quando
+  // está tudo marcado; "Selecionar todos" quando falta algum.
+  function tudoMarcadoDisp() {
+    return !disp.setoresOcultos.size && !disp.itensOcultos.size;
+  }
+  function rotuloTodosDisp() {
+    document.getElementById("disp-todos").textContent = tudoMarcadoDisp() ? "Desmarcar todos" : "Selecionar todos";
+  }
+  document.getElementById("disp-todos").addEventListener("click", () => {
+    if (tudoMarcadoDisp()) estruturaDisp().forEach((s) => disp.setoresOcultos.add(s.setor));
+    else { disp.setoresOcultos.clear(); disp.itensOcultos.clear(); }
     atualizarDisp();
   });
 
