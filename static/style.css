@@ -1358,3 +1358,26 @@ a.ic-link:hover { border-color: #ffb27f; box-shadow: 0 3px 12px rgba(0,0,0,.05);
 .tabela-relatorio.tabela-resumo th:first-child, .tabela-relatorio.tabela-resumo td:first-child { text-align: left; padding-right: 24px; }
 .tabela-relatorio.tabela-resumo th:nth-child(3), .tabela-relatorio.tabela-resumo td:nth-child(3) { padding-right: 20px; }
 .tabela-relatorio.tabela-resumo tr.linha-total td { font-weight: 700; border-top: 1px solid #000000; background: #ffffff; }
+
+/* ------------------------------------------------------------------ */
+/* Fontes e Glossário (01/12/2026)                                     */
+/* ------------------------------------------------------------------ */
+.fg-abas { margin: 0 0 14px; }
+.fg-abas a.win-btn { text-decoration: none; }
+.fg-bloco { margin-bottom: 16px; scroll-margin-top: 70px; }
+.fg-bloco h2 { margin: 0 0 10px; }
+.fg-tabela td { vertical-align: top; white-space: normal; }
+.fg-tabela td:first-child { min-width: 220px; }
+.fg-tabela td a { color: inherit; }
+.fg-tabela td.fg-ultimo { white-space: nowrap; text-align: right; }
+.fg-bloco .tabela-rolagem { max-height: none; overflow: visible; }
+.topbar .brand { white-space: nowrap; }
+.fg-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.fg-em-dia { background: #111111; }
+.fg-atrasado { background: #FF6200; }
+.fg-txt-atrasado { color: #FF6200; }
+.fg-aba { color: #FF6200; font-size: 0.95rem; font-weight: 600; margin: 14px 0 6px; }
+.fg-lista { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 6px 18px; margin: 0; font-size: 0.86rem; }
+.fg-lista dt { font-weight: 600; }
+.fg-lista dd { margin: 0; color: #333333; }
+@media (max-width: 760px) { .fg-lista { grid-template-columns: 1fr; } .fg-lista dd { margin-bottom: 6px; } }

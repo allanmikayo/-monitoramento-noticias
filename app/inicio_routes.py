@@ -50,6 +50,16 @@ def register_inicio_routes(require_user_dep, require_admin_dep=None) -> APIRoute
             request, "calendario.html", {"user": user, "pode_confirmar": bool(user and user.role == "admin")},
         )
 
+    # Fontes e Glossário (01/12/2026): fontes com o último dado no banco,
+    # metodologia e glossário. Tudo montado no servidor (consultas leves).
+    @router.get("/fontes-glossario", response_class=HTMLResponse)
+    def fontes_glossario(request: Request, user: User = Depends(require_user_dep), db: Session = Depends(get_db)):
+        from . import fontes_dados
+        return templates.TemplateResponse(request, "fontes_glossario.html", {
+            "user": user, "fontes": fontes_dados.fontes(db),
+            "metodologia": fontes_dados.METODOLOGIA, "glossario": fontes_dados.GLOSSARIO,
+        })
+
     @router.get("/api/inicio/spreads")
     def api_spreads(user: User = Depends(require_user_dep), db: Session = Depends(get_db)):
         return inicio.spreads(db)

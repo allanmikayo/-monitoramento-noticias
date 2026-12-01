@@ -1511,6 +1511,17 @@ captou" e "movimentos" (o filtro de incentivadas ficou).
   `spreads_daily` também refaz o casamento depois de gravar as
   características.
 
+### Aba Fontes e Glossário — 01/12/2026
+
+Pedido do Allan (inspirado no glossário do Commodities Datahouse do Itaú BBA).
+Rota `/fontes-glossario` (menu "Glossário"), `app/fontes_dados.py`,
+`templates/fontes_glossario.html`, CSS "Fontes e Glossário" no fim do
+`style.css`. Três seções: fontes (o que traz, quando é coletada e o ÚLTIMO
+DADO no banco, com ponto laranja quando está mais antigo que a tolerância de
+cada fonte), metodologia por aba e glossário. Cada consulta de último dado
+roda isolada (tabela inexistente vira "—"). Ao criar fonte ou mudar conta de
+uma aba, atualizar `FONTES`/`METODOLOGIA` lá.
+
 ### Início: desempenho dos índices ANBIMA + coleta do IDA e do IMA — 30/11/2026
 
 Pedido do Allan: os dois gráficos "Desempenho dos Índices" do relatório

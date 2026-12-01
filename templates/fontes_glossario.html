@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Fontes e Glossário{% endblock %}
+{% block content %}
+{# Fontes e Glossário (01/12/2026): de onde vem cada dado, quando foi o
+   último dado no banco, como cada aba faz as contas e o glossário.
+   Conteúdo em app/fontes_dados.py. #}
+<div class="page-head"><h1>Fontes e Glossário</h1></div>
+
+<nav class="window-tabs fg-abas" aria-label="Seções">
+  <a class="win-btn" href="#fontes">Fontes e Atualização</a>
+  <a class="win-btn" href="#metodologia">Metodologia</a>
+  <a class="win-btn" href="#glossario">Glossário</a>
+</nav>
+
+<section class="chart-card fg-bloco" id="fontes">
+  <h2>Fontes e Atualização</h2>
+  <div class="tabela-rolagem">
+  <table class="table tabela-casa fg-tabela">
+    <thead><tr><th class="col-texto">Fonte</th><th class="col-texto">O que traz</th><th class="col-texto">Coleta</th><th>Último Dado</th></tr></thead>
+    <tbody>
+    {% for f in fontes %}
+      <tr>
+        <td class="col-texto"><b>{% if f.link %}<a href="{{ f.link }}" target="_blank" rel="noopener">{{ f.nome }}</a>{% else %}{{ f.nome }}{% endif %}</b></td>
+        <td class="col-texto">{{ f.traz }}</td>
+        <td class="col-texto muted">{{ f.quando }}</td>
+        <td class="fg-ultimo">{% if f.ultimo %}<span class="fg-ponto {{ 'fg-atrasado' if f.atrasado else 'fg-em-dia' }}" title="{{ 'Mais antigo que o esperado' if f.atrasado else 'Em dia' }}"></span>{{ f.ultimo.strftime('%d/%m/%Y') }}{% else %}<span class="fg-ponto fg-atrasado"></span>—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="fonte-visual">● em dia · <span class="fg-txt-atrasado">●</span> mais antigo que o esperado para a frequência da fonte. Último dado = data mais recente no banco do Hub.</p>
+</section>
+
+<section class="chart-card fg-bloco" id="metodologia">
+  <h2>Metodologia</h2>
+  {% for aba, itens in metodologia %}
+    <h3 class="fg-aba">{{ aba }}</h3>
+    <dl class="fg-lista">
+      {% for item, texto in itens %}<dt>{{ item }}</dt><dd>{{ texto }}</dd>{% endfor %}
+    </dl>
+  {% endfor %}
+</section>
+
+<section class="chart-card fg-bloco" id="glossario">
+  <h2>Glossário</h2>
+  <dl class="fg-lista">
+    {% for termo, texto in glossario %}<dt>{{ termo }}</dt><dd>{{ texto }}</dd>{% endfor %}
+  </dl>
+</section>
+{% endblock %}
