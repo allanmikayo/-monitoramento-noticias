@@ -20,6 +20,7 @@ Só entra documento com data no nome dentro de `LOOKBACK_DAYS`.
 from __future__ import annotations
 
 import logging
+import time
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -101,10 +102,19 @@ def _sessao():
 
 def universo() -> set[str]:
     """Códigos acompanhados pela Pentágono (consulta de PU)."""
-    try:
-        sessao = _sessao()
-    except Exception as e:  # noqa: BLE001
-        logger.warning("pentagono: não abri a página de PU: %s", e)
+    # Três tentativas (01/12/2026): o site às vezes não responde em 25 s e a
+    # rodada inteira saía com zero documentos.
+    sessao, erro = None, None
+    for tentativa in range(3):
+        try:
+            sessao = _sessao()
+            break
+        except Exception as e:  # noqa: BLE001
+            erro = e
+            if tentativa < 2:
+                time.sleep(20)
+    if sessao is None:
+        logger.warning("pentagono: não abri a página de PU: %s", erro)
         return set()
     hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     for atras in range(0, 6):
