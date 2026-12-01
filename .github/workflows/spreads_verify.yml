@@ -16,7 +16,8 @@ name: Spreads de debêntures (verificação)
 # 22h BRT = 01h UTC (Brasil sem horário de verão desde 2019, fuso fixo -3).
 on:
   schedule:
-    - cron: "0 1 * * *"
+    # 09h07 BRT (01/12/2026): depois da última tentativa da captura (07h37).
+    - cron: "7 12 * * *"
   workflow_dispatch: {}
 
 concurrency:

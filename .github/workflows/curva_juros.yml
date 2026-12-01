@@ -7,7 +7,10 @@ name: Curva de juros ANBIMA (diário)
 # 21h20 BRT = 00h20 UTC: a ANBIMA publica a curva no fim da tarde.
 on:
   schedule:
-    - cron: "20 0 * * *"
+    - cron: "23 0 * * *"
+    - cron: "53 1 * * *"
+    - cron: "23 4 * * *"
+    - cron: "43 10 * * *"
   workflow_dispatch:
     inputs:
       start:

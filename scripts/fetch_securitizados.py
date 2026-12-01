@@ -3,7 +3,8 @@
 Espelha `scripts/fetch_debenture_spreads.py`. Divulgação da Anbima é
 diária a partir das 20h de Brasília.
 
-    # só hoje (uso normal, chamado pelo GitHub Actions)
+    # uso normal (GitHub Actions): dias úteis dos últimos 7 dias que ainda
+    # não estão no banco, até hoje no horário de Brasília
     python -m scripts.fetch_securitizados
 
     # um dia específico
@@ -34,11 +35,12 @@ import logging
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.db import Base, SessionLocal, engine, ensure_schema  # noqa: E402
-from app.models import NtnbReferencia  # noqa: E402
+from app.models import NtnbReferencia, SecuritizadoSpread  # noqa: E402
 from app.spreads import securitizados as sec  # noqa: E402
 from app.spreads import persist_securitizados as psec  # noqa: E402
 
@@ -69,6 +71,24 @@ def _dias(inicio: date, fim: date):
         if d.weekday() < 5:   # a Anbima não publica em fim de semana
             yield d
         d += timedelta(days=1)
+
+
+BRT = ZoneInfo("America/Sao_Paulo")
+JANELA_PENDENTES = 7   # dias corridos olhados para trás no uso normal
+
+
+def dias_pendentes(db, hoje: date) -> list[date]:
+    """Dias úteis dos últimos JANELA_PENDENTES dias (até hoje, em Brasília)
+    que ainda não têm dado no banco.
+
+    01/12/2026: o padrão era `date.today()` -- a data em UTC do runner. O
+    `schedule:` do GitHub atrasa o job das 21h30 BRT para 5-9h UTC do dia
+    seguinte; aí "hoje" virava amanhã, a ANBIMA devolvia 404 e o dia certo
+    nunca era capturado."""
+    inicio = hoje - timedelta(days=JANELA_PENDENTES)
+    ja_tem = {d for (d,) in db.query(SecuritizadoSpread.data)
+              .filter(SecuritizadoSpread.data >= inicio).distinct()}
+    return [d for d in _dias(inicio, hoje) if d not in ja_tem]
 
 
 def rodar_dia(db, dia: date) -> dict:
@@ -136,9 +156,14 @@ def main() -> None:
             r = carregar_seed(db, args.seed_json)
             logger.info("  %d dias, %d linhas (%d ignoradas)", r["dias"], r["linhas"], r["ignoradas"])
         else:
-            inicio = datetime.strptime(args.start, "%Y-%m-%d").date() if args.start else date.today()
-            fim = datetime.strptime(args.end, "%Y-%m-%d").date() if args.end else inicio
-            for dia in _dias(inicio, fim):
+            if args.start:
+                inicio = datetime.strptime(args.start, "%Y-%m-%d").date()
+                fim = datetime.strptime(args.end, "%Y-%m-%d").date() if args.end else inicio
+                dias = list(_dias(inicio, fim))
+            else:
+                dias = dias_pendentes(db, datetime.now(BRT).date())
+                logger.info("dias a capturar: %s", ", ".join(map(str, dias)) or "nenhum")
+            for dia in dias:
                 try:
                     rodar_dia(db, dia)
                 except Exception as exc:  # noqa: BLE001

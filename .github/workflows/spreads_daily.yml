@@ -22,8 +22,17 @@ on:
   # tinha workflow nenhum), mas junto desligava dois jobs que funcionavam
   # -- mudança maior que o necessário. Agora cada peça tem seu próprio
   # workflow e uma falha isolada não leva as outras junto.
+  #
+  # VÁRIOS HORÁRIOS (01/12/2026). O `schedule:` do GitHub atrasa 6-8 h o
+  # horário de 00h UTC e às vezes nem roda: a captura de 30/11 não aconteceu
+  # e o site ficou com o dado de 27/11. Agora são quatro tentativas (21h17,
+  # 22h47, 01h17 e 07h37 BRT); o passo "Já está em dia?" pula o resto
+  # quando o banco já tem o último dia publicado pela ANBIMA.
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "17 0 * * *"
+    - cron: "47 1 * * *"
+    - cron: "17 4 * * *"
+    - cron: "37 10 * * *"
   # `start`/`end` opcionais -- vazio (uso normal do dia a dia) = só o
   # último dia útil publicado, igual ao cron. Preenchidos = backfill
   # pontual disparado manualmente pelo Allan em Actions -> "Run workflow"
@@ -106,7 +115,21 @@ jobs:
             || (sudo apt-get update -qq && sudo apt-get install -y -qq libpq5)
           python -c "import psycopg; print('psycopg impl:', psycopg.pq.__impl__, '| libpq', psycopg.pq.version())"
 
+      - name: Ja esta em dia?
+        id: em_dia
+        if: github.event_name == 'schedule'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANBIMA_CLIENT_ID: ${{ secrets.ANBIMA_CLIENT_ID }}
+          ANBIMA_CLIENT_SECRET: ${{ secrets.ANBIMA_CLIENT_SECRET }}
+        run: |
+          if python -m scripts.verify_spreads_updated; then
+            echo "pular=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Banco já tem o último dia publicado pela ANBIMA; captura pulada."
+          fi
+
       - name: Capturar spreads
+        if: steps.em_dia.outputs.pular != 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANBIMA_CLIENT_ID: ${{ secrets.ANBIMA_CLIENT_ID }}
@@ -122,7 +145,7 @@ jobs:
       # (27-29/10), levando a captura de spreads junto. Passo próprio: se
       # falhar ou demorar, os spreads do dia já estão gravados.
       - name: Casar ofertas da CVM com as debentures
-        if: always()
+        if: always() && steps.em_dia.outputs.pular != 'true'
         continue-on-error: true
         timeout-minutes: 15
         env:
@@ -135,7 +158,7 @@ jobs:
       # Enquanto o secret DASHBOARD_FEEDER_API_KEY não existir, o passo só
       # avisa e sai sem erro -- a captura acima não depende dele.
       - name: Publicar abas Spreads e Mercado Secundario no hub do Itau
-        if: always()
+        if: always() && steps.em_dia.outputs.pular != 'true'
         continue-on-error: true
         timeout-minutes: 20
         env:

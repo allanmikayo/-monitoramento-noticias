@@ -28,8 +28,16 @@ on:
   # Não é garantia, é folga -- mas o script DEGRADA em vez de quebrar:
   # sem o cache, `fetch_securitizados._curva_ntnb` busca ao vivo na Anbima.
   # O custo de errar aqui é uma requisição a mais, não um dia perdido.
+  #
+  # 01/12/2026: o GitHub atrasava este horário para 5-9h UTC e o script
+  # pedia a data UTC (o dia seguinte, ainda não publicado). Agora o script
+  # captura os dias úteis da última semana que faltam no banco, e há quatro
+  # tentativas por noite/manhã.
   schedule:
-    - cron: "30 0 * * *"
+    - cron: "33 0 * * *"
+    - cron: "3 2 * * *"
+    - cron: "33 4 * * *"
+    - cron: "53 10 * * *"
   # Vazio (uso normal) = só hoje. Preenchidos = backfill manual pelo
   # Allan em Actions -> "Run workflow".
   workflow_dispatch:
