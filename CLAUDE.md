@@ -2039,6 +2039,18 @@ mesmo nome substitui o pendente). Dois ajustes por isso:
   dois últimos anos e só busca os antigos no volume Mensal/Anual e no
   período "Tudo". Sem `anosNegocios`, lê o arquivo único antigo.
 
+### Hub do Itaú: segunda leva (01/12/2026)
+
+Pasta pronta em `_hub_itau/envio/creditResearch` (no computador do Allan) e
+`5 - Abrir nova PR do Credit Research.bat`, que cria o branch
+`allanmikayo-credit-research-2` a partir da main do Raul e abre a PR (para se
+a main tiver mudado a pasta creditResearch desde a PR #89). Leva: Início sem
+a abertura escura, com índices ANBIMA e captação empilhada; seção Fontes e
+Glossário; Dispersão (botão único, cores com um setor só, clique em item de
+setor desmarcado); títulos; Mercado Primário enxugado. Dados novos:
+`inicio.json` ganha `indices` e o export publica `glossario.json`
+(`scripts/export_hub_frequente.py`).
+
 ## Regras a manter
 
 1. **Nunca** trocar `store.upsert_article` para sobrescrever corpo/título

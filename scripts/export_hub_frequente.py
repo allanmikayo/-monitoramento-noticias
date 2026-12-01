@@ -14,7 +14,8 @@ de cada varredura (`scrape.yml`), não no job diário de spreads.
       busca procura nele (o Raul confirmou em 25/11/2026 que pode ir).
   inicio.json       os blocos da página inicial, calculados pelas MESMAS
       funções de `app/inicio.py` (spreads, primário, secundário, curvas,
-      temporada de resultados) e a captação líquida mensal. O feed de
+      temporada de resultados, desempenho dos índices ANBIMA) e a captação
+      líquida mensal. O feed de
       ratings e notícias do Início sai do noticias.json.
   captacao-diaria.json / captacao-mensal.json  a base de captação líquida
       dos fundos de crédito, linha a linha, com as COLUNAS DO EXPORT
@@ -24,6 +25,8 @@ de cada varredura (`scrape.yml`), não no job diário de spreads.
       Em `nom_clie_gesr` vai o HASH da gestora (o banco só guarda o hash; a
       aba é de sell side e não cita gestora). Diário: só os últimos 60 dias
       com dado (o maior recorte da tela); mensal: tudo.
+  glossario.json    aba Fontes e Glossário: fontes com o último dado no banco,
+      metodologia e glossário (app/fontes_dados.py).
   repositorio.json  o catálogo de relatórios do Smart, igual a
       `GET /api/cobertura/dados` (público no site), sem o campo de
       pendência de revisão (é curadoria do admin, e o hub é só leitura).
@@ -142,6 +145,14 @@ def montar_inicio(db) -> dict:
             logger.exception("bloco %s do Início falhou", nome)
             db.rollback()
             blocos[nome] = None
+    # Desempenho dos índices ANBIMA (01/12/2026): mesmo bloco do Início do site.
+    try:
+        from app.spreads import indices_anbima
+        blocos["indices"] = indices_anbima.desempenho(db)
+    except Exception:
+        logger.exception("bloco indices do Início falhou")
+        db.rollback()
+        blocos["indices"] = None
     if blocos["curvas"]:
         blocos["curvas"] = _enxugar_curvas(blocos["curvas"])
     r = blocos["resultados"]
@@ -161,6 +172,18 @@ def montar_inicio(db) -> dict:
         db.rollback()
         blocos["captacao"] = None
     return {"schemaVersion": SCHEMA_VERSION, **blocos}
+
+
+def montar_glossario(db) -> dict:
+    """Aba Fontes e Glossário (01/12/2026): fontes com o último dado no banco,
+    metodologia e glossário, os mesmos textos de app/fontes_dados.py."""
+    from app import fontes_dados
+    fontes = [{**f, "ultimo": f["ultimo"].isoformat() if f["ultimo"] else None}
+              for f in fontes_dados.fontes(db)]
+    return {"schemaVersion": SCHEMA_VERSION, "fontes": fontes,
+            "metodologia": [{"aba": aba, "itens": [{"item": i, "texto": t} for i, t in itens]}
+                            for aba, itens in fontes_dados.METODOLOGIA],
+            "glossario": [{"termo": t, "definicao": d} for t, d in fontes_dados.GLOSSARIO]}
 
 
 def montar_repositorio(db) -> dict:
@@ -216,7 +239,7 @@ def exportar(saida: Path) -> dict:
         gerado_em = datetime.now(timezone.utc).isoformat(timespec="seconds")
         tamanhos = {}
         for nome, montar in (("noticias.json", montar_noticias), ("inicio.json", montar_inicio),
-                             ("repositorio.json", montar_repositorio)):
+                             ("repositorio.json", montar_repositorio), ("glossario.json", montar_glossario)):
             conteudo = montar(db)
             conteudo["geradoEm"] = gerado_em
             tamanhos[nome] = _escrever(saida, nome, conteudo)
