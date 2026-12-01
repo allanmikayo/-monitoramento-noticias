@@ -68,9 +68,6 @@ FONTES = [
     ("Notícias (imprensa)",
      "InfoMoney, Money Times, Brazil Journal, Agência Infra, Valor e outras fontes cadastradas.",
      "A cada 15 min", None, _artigos("news"), 2),
-    ("Agências de rating (S&P, Moody's Local e Fitch)",
-     "Comunicados e ações de rating (título, data e link).",
-     "A cada 15 min", None, _artigos("rating_action"), 5),
     ("CVM RAD — Fatos relevantes",
      "Fatos relevantes e documentos das empresas da cobertura.",
      "A cada 15 min", "https://www.rad.cvm.gov.br", _artigos("fato_relevante"), 5),
@@ -109,50 +106,44 @@ def fontes(db: Session, hoje: date | None = None) -> list[dict]:
     return saida
 
 
-# Metodologia: (aba, [(item, explicação)])
+# Metodologia: (aba, [(item, explicação)]). Texto de analista: definição e
+# conta, sem justificativa (pedido do Allan, 01/12/2026).
 METODOLOGIA = [
     ("Spreads", [
-        ("Classes", "IPCA + Incentivadas (IPCA+ e Lei 12.431) e CDI + Tradicionais (CDI+ não incentivada). As duas nunca são "
-                    "misturadas; os demais indexadores (% do CDI, prefixado) ficam fora das contas."),
-        ("Spread de cada papel", "IPCA+: (1 + taxa indicativa) ÷ (1 + taxa da NTN-B de referência da ANBIMA) − 1, em bps; sem "
-                                 "referência, a NTN-B de vértice mais curto do dia. CDI+: a própria sobretaxa × 100."),
-        ("Spread médio", "Média ponderada pelo estoque de cada papel: Σ(spread × estoque) ÷ Σ estoque. Só entram papéis "
-                         "precificados pela ANBIMA no dia e fora da lista de exclusão manual."),
-        ("Bases de comparação", "d-1, WoW, MoM e Personalizado contam posições de boletins publicados (WoW = 5 boletins antes), "
-                                "não dias corridos."),
-        ("Decomposição do movimento", "A variação do spread médio repartida por grupo econômico, setor ou emissor; inclui o efeito "
-                                      "de papéis que entraram ou saíram da base."),
-        ("Deságio", "% do PU par abaixo de 100: quanto o papel negocia abaixo do valor de face atualizado."),
+        ("Classes", "IPCA + Incentivadas (IPCA+ e Lei 12.431) e CDI + Tradicionais (CDI+ não incentivada)."),
+        ("Spread de cada papel", "IPCA+: (1 + taxa indicativa) ÷ (1 + taxa da NTN-B de referência ANBIMA) − 1, em bps. CDI+: "
+                                 "sobretaxa × 100."),
+        ("Spread médio", "Média ponderada pelo estoque: Σ(spread × estoque) ÷ Σ estoque. Considera os papéis precificados pela "
+                         "ANBIMA na data."),
+        ("Decomposição do movimento", "Variação do spread médio por grupo econômico, setor ou emissor, incluindo entradas e saídas "
+                                      "de papéis da base."),
+        ("Deságio", "100 − % do PU par."),
     ]),
     ("Mercado Secundário", [
-        ("Média diária", "Volume da janela ÷ dias úteis da janela (calendário ANBIMA); dia útil sem negócio conta como zero."),
+        ("Média diária", "Volume da janela ÷ dias úteis da janela (calendário ANBIMA)."),
         ("Giro", "Volume negociado na janela ÷ estoque do papel no fim da janela."),
-        ("Classe e emissor", "Vêm do cadastro das debêntures pelo ticker."),
     ]),
     ("Mercado Primário", [
-        ("Volume emitido", "Valor total registrado na CVM das ofertas primárias (a oferta secundária fica fora: não é dinheiro "
-                           "novo para o emissor). Pela data de encerramento (padrão, mesmo critério da ANBIMA) ou de registro."),
-        ("Comparação", "A variação do card compara com o mesmo intervalo do ano anterior (24 meses: dois anos antes)."),
-        ("Setor", "Setor de quem deve: debêntures e notas pelo CNPJ do emissor; CRI, CRA, CDCA e CR pelo devedor informado à CVM. "
-                  "Sem casamento: \"Não classificado\"."),
-        ("Subscritores", "Distribuição de quem subscreveu as ofertas encerradas, pesada pelo volume. Bancos = consórcio + outras "
-                         "instituições financeiras."),
-        ("Ofertas da Semana / do Mês", "Primárias acima de R$ 75 milhões. Aguardando bookbuilding pela data do requerimento (a CVM só "
-                                      "dá o registro depois do book); registradas pela data de registro. Semana = última segunda a "
-                                      "sexta fechada; mês = último mês fechado."),
-        ("Diferença para a ANBIMA", "Os números da ANBIMA usam também base própria; nas debêntures, a ANBIMA soma operações que não "
-                                    "aparecem no arquivo de ofertas da CVM."),
+        ("Volume emitido", "Valor total registrado das ofertas primárias na CVM, por data de encerramento ou de registro."),
+        ("Variação", "Comparação com o mesmo intervalo do ano anterior."),
+        ("Setor", "Debêntures e notas: setor do emissor. CRI, CRA, CDCA e CR: setor do devedor."),
+        ("Subscritores", "Distribuição das ofertas encerradas por tipo de investidor, ponderada por volume. Bancos = consórcio + "
+                         "outras instituições financeiras."),
+        ("Ofertas da Semana / do Mês", "Ofertas primárias acima de R$ 75 milhões. Aguardando bookbuilding: data do requerimento. "
+                                      "Registradas: data de registro. Semana = última segunda a sexta encerrada; mês = último mês "
+                                      "encerrado."),
     ]),
     ("Captação Líquida", [
-        ("Segmentos", "Infra e CP Tradicional (= CP ex Infra), na classificação atual de cada fundo aplicada a todo o histórico."),
-        ("Mês corrente", "Parcial, até a última data do export diário (marcado com *)."),
-        ("Gestoras", "Nenhum nome de gestora ou fundo é guardado; só uma chave anônima para contar e medir concentração."),
+        ("Universo", "(i) Análise considera somente fundos condominiais ou exclusivos com pelo menos 5% do PL em Crédito Privado "
+                     "(Debêntures, CRIs e CRAs). (ii) Análise não considera (lista de exclusões) FIs Listados e nem proprietários "
+                     "de Tesouraria. (iii) A lista de fundos é revisada mensalmente no fechamento de cada mês."),
+        ("Segmentos", "Infra e CP Tradicional (CP ex Infra)."),
+        ("Mês corrente", "Parcial, até a última data disponível (*)."),
     ]),
     ("Início", [
-        ("Curvas", "ETTJ da ANBIMA no último dado, 5 e 21 dias úteis antes."),
-        ("Desempenho dos índices", "Semana = número-índice na data de referência ÷ o da última data até 7 dias corridos antes − 1. "
-                                   "12 meses = variação publicada pela ANBIMA. A data de referência é a mais recente em que todos os "
-                                   "índices têm valor."),
+        ("Curvas", "ETTJ ANBIMA no último dado, 5 e 21 dias úteis antes."),
+        ("Desempenho dos índices", "Semana: variação do número-índice em 7 dias corridos. 12 meses: variação divulgada pela "
+                                   "ANBIMA."),
     ]),
 ]
 
