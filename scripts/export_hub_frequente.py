@@ -17,14 +17,9 @@ de cada varredura (`scrape.yml`), não no job diário de spreads.
       temporada de resultados, desempenho dos índices ANBIMA) e a captação
       líquida mensal. O feed de
       ratings e notícias do Início sai do noticias.json.
-  captacao-diaria.json / captacao-mensal.json  a base de captação líquida
-      dos fundos de crédito, linha a linha, com as COLUNAS DO EXPORT
-      (data_anls/mes_ref, segmento, nom_clie_gesr, qtd_fundos, patr_liqo,
-      cpit_liqa/cpit_liqa_mtd). Motivo: essa base vai passar a vir de dentro
-      do banco "com a mesma estrutura"; o dashboard acha cada coluna pelo nome.
-      Em `nom_clie_gesr` vai o HASH da gestora (o banco só guarda o hash; a
-      aba é de sell side e não cita gestora). Diário: só os últimos 60 dias
-      com dado (o maior recorte da tela); mensal: tudo.
+  (captação diária e mensal NÃO saem daqui desde 02/12/2026: o Allan sobe
+      essas bases direto no SharePoint do Feeder, de dentro do banco.
+      `montar_captacao` ficou só para gerar o arquivo à mão, se precisar.)
   glossario.json    aba Fontes e Glossário: fontes com o último dado no banco,
       metodologia e glossário (app/fontes_dados.py).
   repositorio.json  o catálogo de relatórios do Smart, igual a
@@ -243,15 +238,6 @@ def exportar(saida: Path) -> dict:
             conteudo = montar(db)
             conteudo["geradoEm"] = gerado_em
             tamanhos[nome] = _escrever(saida, nome, conteudo)
-        try:
-            diaria, mensal = montar_captacao(db)
-        except Exception:  # tabelas ainda não criadas (nenhum export importado)
-            logger.exception("captação indisponível")
-            db.rollback()
-        else:
-            for nome, conteudo in (("captacao-diaria.json", diaria), ("captacao-mensal.json", mensal)):
-                conteudo["geradoEm"] = gerado_em
-                tamanhos[nome] = _escrever(saida, nome, conteudo)
         return tamanhos
     finally:
         db.close()

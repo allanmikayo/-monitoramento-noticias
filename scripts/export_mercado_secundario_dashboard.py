@@ -28,6 +28,11 @@ no navegador a partir de dois arquivos.
       Estoque = o mais recente até a última data da base de volume
       (`mercado_secundario._estoques`), que é o "fim da janela" do giro.
 
+DESDE 02/12/2026 a base de volume NÃO é publicada pelo GitHub Actions: o
+Allan sobe os arquivos de negócios direto no SharePoint do Feeder, de dentro
+do banco. Por padrão sai só o cadastro; `--com-negocios` gera também os
+arquivos de negócios (só para uso manual).
+
 Uso:
     python -m scripts.export_mercado_secundario_dashboard --saida saida_dashboard/
 """
@@ -107,14 +112,14 @@ def montar_cadastro(db) -> dict:
             "classes": list(CLASSE_IDX), "papeis": saida}
 
 
-def exportar(saida: Path) -> dict:
+def exportar(saida: Path, com_negocios: bool = False) -> dict:
     saida.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
     try:
         gerado_em = datetime.now(timezone.utc).isoformat(timespec="seconds")
         tamanhos = {}
         negocios = montar_negocios(db)
-        for ano, conteudo in negocios.items():
+        for ano, conteudo in (negocios.items() if com_negocios else ()):
             conteudo["geradoEm"] = gerado_em
             nome = f"mercado-secundario-negocios-{ano}.json"
             tamanhos[nome] = _escrever(saida, nome, conteudo)
@@ -159,6 +164,8 @@ def main() -> int:
     ap.add_argument("--se-mudou", action="store_true",
                     help="só exporta se houve importação nova desde a última exportação (02/12/2026: "
                          "a varredura de 15 min publica a base logo depois de o Allan importar o export)")
+    ap.add_argument("--com-negocios", action="store_true",
+                    help="gera também os arquivos de negócios (desde 02/12/2026 o Allan os sobe no Feeder)")
     args = ap.parse_args()
     marca = None
     if args.se_mudou:
@@ -167,7 +174,7 @@ def main() -> int:
         if marca is None:
             logger.info("base de volume sem importação nova; nada a exportar")
             return 0
-    tamanhos = exportar(args.saida)
+    tamanhos = exportar(args.saida, com_negocios=args.com_negocios)
     if marca is not None:
         with SessionLocal() as db:
             gravar_marca(db, marca)
