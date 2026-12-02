@@ -43,6 +43,7 @@ import logging
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -112,19 +113,31 @@ def montar_cadastro(db) -> dict:
             "classes": list(CLASSE_IDX), "papeis": saida}
 
 
+# Primeiro ano da base de volume que o Allan sobe no Feeder (um arquivo por
+# ano, mercado-secundario-negocios-<ano>.json). Desde 02/12/2026 a lista de
+# anos não vem mais do nosso banco: vai de ANO_INICIAL_NEGOCIOS ao ano
+# corrente (Brasília). O hub ignora ano cujo arquivo ainda não subiu.
+ANO_INICIAL_NEGOCIOS = 2025
+
+
+def anos_negocios(gerados: dict | None = None, hoje: date | None = None) -> list[int]:
+    hoje = hoje or datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    return sorted(set(range(ANO_INICIAL_NEGOCIOS, hoje.year + 1)) | set(gerados or {}))
+
+
 def exportar(saida: Path, com_negocios: bool = False) -> dict:
     saida.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
     try:
         gerado_em = datetime.now(timezone.utc).isoformat(timespec="seconds")
         tamanhos = {}
-        negocios = montar_negocios(db)
-        for ano, conteudo in (negocios.items() if com_negocios else ()):
+        negocios = montar_negocios(db) if com_negocios else {}
+        for ano, conteudo in negocios.items():
             conteudo["geradoEm"] = gerado_em
             nome = f"mercado-secundario-negocios-{ano}.json"
             tamanhos[nome] = _escrever(saida, nome, conteudo)
         cadastro = montar_cadastro(db)
-        cadastro["anosNegocios"] = sorted(negocios)
+        cadastro["anosNegocios"] = anos_negocios(negocios)
         cadastro["geradoEm"] = gerado_em
         tamanhos["mercado-secundario-cadastro.json"] = _escrever(saida, "mercado-secundario-cadastro.json", cadastro)
         return tamanhos
