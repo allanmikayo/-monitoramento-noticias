@@ -2051,6 +2051,18 @@ setor desmarcado); títulos; Mercado Primário enxugado. Dados novos:
 `inicio.json` ganha `indices` e o export publica `glossario.json`
 (`scripts/export_hub_frequente.py`).
 
+### Hub do Itaú: terceira leva (02/12/2026, tarde)
+
+- O GitHub Actions deixou de publicar captação diária/mensal e os negócios do
+  Mercado Secundário: o Allan sobe essas bases no SharePoint do Feeder. O
+  export do secundário gera só o cadastro (`--com-negocios` para uso manual).
+- Hub, Mercado Primário: tabelas de ofertas em janela móvel até o dado mais
+  recente (Últimos 7 Dias / Últimos 30 Dias / Personalizado com De e Até).
+  Antes era a última semana ou o último mês fechado. O site não mudou.
+- Hub, Captação Líquida: nota de fonte (ComDinheiro e Itaú BBA, critérios
+  dos fundos). Enviado por `_hub_itau/8 - Enviar tabelas de ofertas e fonte
+  da captacao.bat` (branch allanmikayo-credit-research-4).
+
 ## Regras a manter
 
 1. **Nunca** trocar `store.upsert_article` para sobrescrever corpo/título
