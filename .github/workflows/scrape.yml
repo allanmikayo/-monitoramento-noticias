@@ -178,4 +178,7 @@ jobs:
             exit 0
           fi
           python -m scripts.export_hub_frequente --saida saida_hub
+          # Base de volume do Mercado Secundário: só quando houve importação
+          # nova (02/12/2026), para chegar ao hub minutos depois de importada.
+          python -m scripts.export_mercado_secundario_dashboard --saida saida_hub --se-mudou || true
           python -m scripts.publicar_feeder saida_hub/*.json

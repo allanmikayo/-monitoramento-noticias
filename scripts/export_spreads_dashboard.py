@@ -119,6 +119,10 @@ def montar_cadastro(db, excluidos: set[str]) -> dict:
             "ss": d.subsetor,
             "g": d.grupo_economico,
         }
+        # NTN-B de referência da ANBIMA (vencimento ISO), só nas IPCA+: as dicas
+        # dos gráficos mostram o spread como "B28 + 30 bps" (02/12/2026).
+        if d.classe == "IPCA + Incentivadas" and d.referencia_ntnb:
+            papeis[d.codigo]["r"] = d.referencia_ntnb
     return {"schemaVersion": SCHEMA_VERSION, "papeis": papeis}
 
 

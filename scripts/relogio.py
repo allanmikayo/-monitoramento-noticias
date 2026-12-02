@@ -16,8 +16,11 @@ cadência ficar contínua -- e isso ele entrega. O `concurrency` do workflow
 deixa uma execução na fila enquanto a outra roda, então o próximo relógio
 assume assim que o anterior termina.
 
-Assembleias, spreads, curvas e o resto continuam no `schedule:` próprio:
-são diários ou 3x ao dia, e lá o atraso do GitHub não faz diferença.
+Spreads, curva de juros e CRI/CRA da ANBIMA (02/12/2026): o `schedule:`
+próprio deles não rodou nenhum dos horários da noite de 01/12. O relógio
+também os aciona, uma vez por horário (21h15, 22h45 e 07h45 BRT), até 3 h
+depois do horário -- assim um relógio que comece de madrugada ainda cobre o
+horário perdido. Assembleias e o resto continuam no `schedule:` próprio.
 
 O relay do cron-job.org, se for religado, convive: os workflows acionados
 têm `concurrency` e não rodam dois ao mesmo tempo.
@@ -36,6 +39,9 @@ BRT = ZoneInfo("America/Sao_Paulo")
 NOTICIAS = ("scrape.yml", timedelta(minutes=15))
 B3 = ("b3_trades.yml", timedelta(minutes=30))
 B3_ABRE, B3_FECHA = 9, 18           # mesmo horário de app.py (_B3_MARKET_*)
+DIARIOS = ("spreads_daily.yml", "curva_juros.yml", "securitizados_daily.yml")
+HORARIOS_DIARIOS = ((21, 15), (22, 45), (7, 45))
+TOLERANCIA_DIARIOS = timedelta(hours=3)
 DURACAO = timedelta(hours=5, minutes=45)   # o job tem teto de 6 h
 PASSO = 60                           # segundos entre verificações
 
@@ -53,6 +59,20 @@ def devidos(agora: datetime, ultimos: dict[str, datetime | None]) -> list[str]:
         ultimo = ultimos.get(arquivo)
         if ultimo is None or agora - ultimo >= intervalo:
             saida.append(arquivo)
+    return saida
+
+
+def horarios_diarios_devidos(agora: datetime, feitos: set[str]) -> list[str]:
+    """Horários diários (chave "AAAA-MM-DD HH:MM") que já chegaram há menos de
+    TOLERANCIA_DIARIOS e ainda não foram acionados nesta execução."""
+    saida = []
+    for dias_atras in (0, 1):
+        dia = (agora - timedelta(days=dias_atras)).date()
+        for h, m in HORARIOS_DIARIOS:
+            quando = datetime(dia.year, dia.month, dia.day, h, m, tzinfo=agora.tzinfo)
+            chave = f"{quando:%Y-%m-%d %H:%M}"
+            if quando <= agora < quando + TOLERANCIA_DIARIOS and chave not in feitos:
+                saida.append(chave)
     return saida
 
 
@@ -75,6 +95,7 @@ def main() -> int:
     fim = datetime.now(BRT) + DURACAO
     ultimos: dict[str, datetime | None] = {}
     disparos, falhas = 0, 0
+    feitos_diarios: set[str] = set()
     while datetime.now(BRT) < fim:
         agora = datetime.now(BRT)
         for arquivo in devidos(agora, ultimos):
@@ -86,6 +107,12 @@ def main() -> int:
             else:
                 falhas += 1
                 print(f"::warning title=relogio::{arquivo} não foi acionado: {msg}", flush=True)
+        for chave in horarios_diarios_devidos(agora, feitos_diarios):
+            feitos_diarios.add(chave)
+            for arquivo in DIARIOS:
+                ok, msg = disparar(arquivo, repo, token, ref)
+                print(f"{agora:%d/%m %H:%M} {arquivo} (horário {chave}): {'ok' if ok else 'FALHOU ' + msg}", flush=True)
+                disparos, falhas = disparos + ok, falhas + (not ok)
         time.sleep(PASSO)
     print(f"::notice title=relogio::{disparos} disparos, {falhas} falhas", flush=True)
     return 0 if disparos or not falhas else 1

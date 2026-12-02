@@ -117,7 +117,7 @@ jobs:
 
       - name: Ja esta em dia?
         id: em_dia
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.start == ''
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANBIMA_CLIENT_ID: ${{ secrets.ANBIMA_CLIENT_ID }}

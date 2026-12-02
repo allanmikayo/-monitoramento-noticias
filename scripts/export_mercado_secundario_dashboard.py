@@ -77,14 +77,15 @@ def montar_cadastro(db) -> dict:
     papeis: dict[str, dict] = {}
     for d in db.scalars(select(Debenture)):
         if d.classe in CLASSE_IDX:
-            papeis[d.codigo] = {"c": d.classe, "e": d.nome, "s": d.setor, "g": d.grupo_economico}
+            papeis[d.codigo] = {"c": d.classe, "e": d.nome, "s": d.setor, "g": d.grupo_economico,
+                                "r": d.referencia_ntnb if d.classe == "IPCA + Incentivadas" else None}
     vistos = {d for (d,) in db.execute(select(Debenture.codigo))}
     for c in db.scalars(select(DebentureCaracteristica)):
         if c.codigo in vistos:
             continue
         classe = _classe_por_caracteristica(c)
         if classe in CLASSE_IDX:
-            papeis[c.codigo] = {"c": classe, "e": c.empresa, "s": None, "g": None}
+            papeis[c.codigo] = {"c": classe, "e": c.empresa, "s": None, "g": None, "r": None}
     for codigo, p in papeis.items():
         f = fonte.get(codigo)
         p["e"] = p["e"] or (f.devedor.title() if f is not None and f.devedor else codigo)
@@ -99,9 +100,10 @@ def montar_cadastro(db) -> dict:
         p, est = papeis[codigo], estoques.get(codigo)
         saida[codigo] = [CLASSE_IDX[p["c"]], p["e"], p["s"], p["g"],
                          _r(est[0], 5) if est else None,
-                         est[1].isoformat() if est and est[1] else None]
+                         est[1].isoformat() if est and est[1] else None,
+                         p["r"] or None]
     return {"schemaVersion": SCHEMA_VERSION, "estoqueAte": ultima.isoformat(),
-            "campos": ["classe", "emissor", "setor", "grupo", "estoque", "dataEstoque"],
+            "campos": ["classe", "emissor", "setor", "grupo", "estoque", "dataEstoque", "refNtnb"],
             "classes": list(CLASSE_IDX), "papeis": saida}
 
 
@@ -125,12 +127,50 @@ def exportar(saida: Path) -> dict:
         db.close()
 
 
+MARCA_SETTING = "hub_ms_importado_em"
+
+
+def mudou_desde_ultima(db) -> str | None:
+    """Data da última importação da base de volume, se for diferente da que já
+    foi exportada (AppSetting `hub_ms_importado_em`); None se nada mudou."""
+    from app.models import AppSetting
+    ultima = db.scalar(select(func.max(MercadoSecundario.importado_em)))
+    if ultima is None:
+        return None
+    marca = ultima.isoformat()
+    atual = db.get(AppSetting, MARCA_SETTING)
+    return None if atual is not None and atual.value == marca else marca
+
+
+def gravar_marca(db, marca: str) -> None:
+    from app.models import AppSetting
+    atual = db.get(AppSetting, MARCA_SETTING)
+    if atual is None:
+        db.add(AppSetting(key=MARCA_SETTING, value=marca))
+    else:
+        atual.value = marca
+    db.commit()
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--saida", required=True, type=Path, help="pasta onde gravar os JSONs")
+    ap.add_argument("--se-mudou", action="store_true",
+                    help="só exporta se houve importação nova desde a última exportação (02/12/2026: "
+                         "a varredura de 15 min publica a base logo depois de o Allan importar o export)")
     args = ap.parse_args()
+    marca = None
+    if args.se_mudou:
+        with SessionLocal() as db:
+            marca = mudou_desde_ultima(db)
+        if marca is None:
+            logger.info("base de volume sem importação nova; nada a exportar")
+            return 0
     tamanhos = exportar(args.saida)
+    if marca is not None:
+        with SessionLocal() as db:
+            gravar_marca(db, marca)
     logger.info("OK: %d arquivos, %.2f MB no total", len(tamanhos), sum(tamanhos.values()) / 1e6)
     return 0
 

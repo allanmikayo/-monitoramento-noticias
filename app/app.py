@@ -714,6 +714,11 @@ _CRON_JOBS = {
     # Agentes fiduciários (04/11/2026): o `schedule:` do GitHub chega a
     # atrasar 4-6 h; o cron-job.org chama ?job=assembleias 3x ao dia.
     "assembleias": "assembleias.yml",
+    # Coletas diárias da ANBIMA (02/12/2026): o `schedule:` do GitHub não
+    # rodou nenhum dos quatro horários da noite de 01/12.
+    "spreads_daily": "spreads_daily.yml",
+    "curva_juros": "curva_juros.yml",
+    "securitizados_daily": "securitizados_daily.yml",
 }
 
 # Janela de pregão de renda fixa da B3 pra debêntures/CRI/CRA (10h-16h,
@@ -742,6 +747,9 @@ def _b3_market_aberto_agora() -> bool:
 # negócio da B3 ~1-2. Janelas de 5 min, então funciona com o cron chamando
 # em qualquer minuto, desde que de 5 em 5.
 _AUTO_ASSEMBLEIAS = {8, 13, 19}  # 08h45, 13h45 e 19h45 BRT
+# Spreads, curva de juros e CRI/CRA da ANBIMA: 21h15, 22h45 e 07h45 BRT. O
+# spreads_daily pula a captura quando o banco já tem o último dia publicado.
+_AUTO_DIARIOS = {(21, 15), (22, 45), (7, 45)}
 
 
 def _jobs_devidos(agora: datetime) -> list[str]:
@@ -753,6 +761,8 @@ def _jobs_devidos(agora: datetime) -> list[str]:
         jobs.append("b3_trades")
     if agora.hour in _AUTO_ASSEMBLEIAS and 45 <= m < 50:
         jobs.append("assembleias")
+    if any(agora.hour == h and mi <= m < mi + 5 for h, mi in _AUTO_DIARIOS):
+        jobs += ["spreads_daily", "curva_juros", "securitizados_daily"]
     return jobs
 
 
