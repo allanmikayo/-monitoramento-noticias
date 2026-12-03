@@ -159,18 +159,26 @@ def _empresa_da_operacao(op: dict, cob: Cobertura) -> str | None:
     )
 
 
-def _assembleias(op_id: str, empresa: str, limite: datetime) -> list[RawArticle]:
-    d = get_json(f"{API}/operacao/assembleias/por-emissor", params={"operationId": op_id}).get("data") or []
+def _assembleias(op: dict, empresa: str, limite: datetime) -> list[tuple[str, RawArticle]]:
+    """Assembleias de UMA série. A API só devolve as assembleias recentes
+    quando recebe também o `codigoIf` (como o site faz): sem ele, a
+    assembleia de 01/12/2026 da 3ª emissão da CEEE-G não aparecia (03/12/2026).
+    Devolve (url original, artigo) para tirar repetidos entre séries."""
+    op_id = str(op["codigo"])
+    params = {"operationId": op_id}
+    if op.get("codIf"):
+        params["codigoIf"] = op["codIf"]
+    d = get_json(f"{API}/operacao/assembleias/por-emissor", params=params).get("data") or []
     out = []
     for a in d:
         quando = _data(a.get("data_assembleia"), so_dia=True)
         if not a.get("url") or (quando and quando < limite):
             continue
         tipo = (a.get("tipo_documento") or "Documento").strip()
-        out.append(RawArticle(
+        out.append((a["url"], RawArticle(
             url=link_estavel(op_id, a["url"]), title=titulo(empresa, f"Assembleia ({tipo})", a.get("titulo") or ""),
             snippet="Vórtx — assembleia", published_at=quando, article_type="assembleia",
-        ))
+        )))
     return out
 
 
@@ -256,9 +264,18 @@ def fetch(url: str) -> list[RawArticle]:
             return []
 
     with ThreadPoolExecutor(TRABALHADORES) as ex:
-        tarefas = [ex.submit(_seguro, _assembleias, str(op["codigo"]), emp, limite) for op, emp in emissoes.values()]
-        tarefas += [ex.submit(_seguro, _documentos_da_operacao, op, emp, limite) for op, emp in emissoes.values()]
-        artigos = [a for t in tarefas for a in t.result()]
+        # Assembleias série a série (a API filtra pelo código IF); documentos
+        # e fatos, uma vez por emissão.
+        assembleias = [ex.submit(_seguro, _assembleias, op, emp, limite) for op, emp in operacoes.values()]
+        tarefas = [ex.submit(_seguro, _documentos_da_operacao, op, emp, limite) for op, emp in emissoes.values()]
+        originais: set[str] = set()
+        artigos = []
+        for t in assembleias:
+            for original, art in t.result():
+                if original not in originais:
+                    originais.add(original)
+                    artigos.append(art)
+        artigos += [a for t in tarefas for a in t.result()]
 
     vistos: set[str] = set()
     out = []

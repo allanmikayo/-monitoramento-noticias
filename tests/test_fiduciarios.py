@@ -151,3 +151,24 @@ def test_nome_de_uma_palavra_so_no_inicio():
     assert cob.empresa_no_texto("VALE S.A.") == "Vale"
     assert cob.empresa_no_texto("CRI - 1E - LIGHT", "VIRGO") == "Light"
     assert cob.empresa_no_texto("Holding da BRK Ambiental S.A.") == "BRK Ambiental"
+
+
+def test_vortx_assembleias_pede_o_codigo_if(monkeypatch):
+    """A API só devolve a assembleia recente com o codigoIf (CEEE-G, 03/12/2026)."""
+    from datetime import datetime, timezone
+    from app.sources import vortx
+
+    pedidos = []
+
+    def falso(url, params=None, **kw):
+        pedidos.append(params)
+        if params.get("codigoIf") != "CGEE13":
+            return {"data": []}
+        return {"data": [{"data_assembleia": "2026-12-01T00:00:00.000Z", "tipo_documento": "Edital",
+                          "titulo": "DEB - CEEE-G 3E 1S", "url": "https://x/edital.pdf"}]}
+
+    monkeypatch.setattr(vortx, "get_json", falso)
+    out = vortx._assembleias({"codigo": 94876, "codIf": "CGEE13"}, "CEEE-G", datetime(2026, 11, 1, tzinfo=timezone.utc))
+    assert pedidos == [{"operationId": "94876", "codigoIf": "CGEE13"}]
+    assert len(out) == 1 and out[0][0] == "https://x/edital.pdf"
+    assert "CEEE-G" in out[0][1].title and "Edital" in out[0][1].title
