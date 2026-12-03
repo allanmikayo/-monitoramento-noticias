@@ -1,0 +1,43 @@
+# Publica no Data Feeder arquivos JSON avulsos (ex.: as bases de negócios do
+# Mercado Secundário), sem passar pelo repositório público: os arquivos vão
+# como anexos de um RASCUNHO de release (só quem tem acesso de escrita vê), o
+# workflow baixa, publica e apaga o rascunho.
+name: Publicar arquivos avulsos no Feeder
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag do rascunho de release com os arquivos anexados"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Baixar os anexos do rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p avulsos
+          gh release download "${{ inputs.tag }}" --dir avulsos --pattern '*.json'
+          ls -la avulsos
+      - name: Publicar no Feeder
+        env:
+          DASHBOARD_FEEDER_URL: ${{ vars.DASHBOARD_FEEDER_URL }}
+          DASHBOARD_FEEDER_PROJECT_ID: ${{ vars.DASHBOARD_FEEDER_PROJECT_ID || secrets.DASHBOARD_FEEDER_PROJECT_ID }}
+          DASHBOARD_FEEDER_API_KEY: ${{ secrets.DASHBOARD_FEEDER_API_KEY }}
+        run: python -m scripts.publicar_feeder avulsos/*.json
+      - name: Apagar o rascunho
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "${{ inputs.tag }}" --yes --cleanup-tag || true
