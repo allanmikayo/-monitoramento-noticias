@@ -1,0 +1,25 @@
+name: Diagnostico Vortx
+
+on:
+  workflow_dispatch:
+    inputs:
+      busca:
+        description: "Termo para buscar na Vortx (nome ou codigo IF)"
+        required: true
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Vortx
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIAG_BUSCA: ${{ inputs.busca }}
+        run: python -m scripts.diagnostico_vortx
