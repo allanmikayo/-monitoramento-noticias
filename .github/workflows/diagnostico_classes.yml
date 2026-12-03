@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       pares:
-        description: "TICKER:VOLUME separados por virgula"
+        description: "Tickers separados por virgula"
         required: true
       dias:
         description: "Dias para a media"
