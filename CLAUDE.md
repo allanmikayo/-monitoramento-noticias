@@ -2063,22 +2063,24 @@ setor desmarcado); títulos; Mercado Primário enxugado. Dados novos:
   dos fundos). Enviado por `_hub_itau/8 - Enviar tabelas de ofertas e fonte
   da captacao.bat` (branch allanmikayo-credit-research-4).
 
-### Hub: média do Mercado Secundário igual ao relatório semanal (03/12/2026)
+### Hub: média do Mercado Secundário no critério do relatório semanal (03/12/2026)
 
 Conferido com a planilha do relatório (`_IBBA_-_Negociação B3.xlsb`, abas
-Base e Resumo). Regras do relatório, agora no hub (`calc/mercado.ts`):
-- Classe pela coluna `12431` da base (S = Incentivadas, N = Tradicionais,
-  qualquer indexador; "-" fica fora). Linha com `Incluir?` = "Não" sai.
-  Sem essas colunas o hub usa o cadastro (IPCA + Incentivadas / CDI +
-  Tradicionais), como antes.
+Base e Resumo). No hub (`calc/mercado.ts`):
 - Média = volume da classe na janela ÷ dias da base em que a classe teve
-  negócio (AVERAGEIFS ignora dia vazio). Semana = `>= ref - 4` dias corridos;
-  mês = desde a mesma data do mês anterior; ano corrente; ano anterior.
-- Bate em 642,5/813,7/728,0/704,4 (Incentivadas) e 551,9/650,5/689,7/780,7
-  (Tradicionais) com a base de 27/11/2026. Na planilha, a célula L4
-  (Incentivadas, "Últimos 30 dias") começa um dia depois da L5 e da coluna
-  O; o hub segue a L5/O (813,7, não 814,2).
-- Os arquivos de negócios do Feeder passam a levar as colunas `12431` e
+  negócio (como o AVERAGEIFS do relatório, que ignora dia vazio). Semana =
+  `>= ref - 4` dias corridos; mês = desde a mesma data do mês anterior; ano
+  corrente; ano anterior.
+- Classe pelas colunas da base quando vêm `12431`, `Indexador` e
+  `Incluir?`: IPCA + Incentivadas = "S" e "IPCA +"; CDI + Tradicionais =
+  "N" e "CDI +"; "Incluir?" = "Não" sai. Sem elas, o cadastro.
+- **Diferença intencional do relatório**: o SUMIFS da planilha não filtra o
+  indexador, então as "Incentivadas" dela incluem prefixados e "Outros"
+  (semana de 27/11: 642,5 na planilha; 613,3 só IPCA +). O Allan escolheu
+  IPCA + Incentivadas e CDI + Tradicionais para o hub. Resultado na base de
+  27/11/2026: IPCA+ 613,3 / 736,2 / 712,2 / 678,1; CDI+ 541,6 / 642,1 /
+  669,0 / 756,2 (semana / mês / 2026 / 2025).
+- Os arquivos de negócios do Feeder passam a levar `12431`, `Indexador` e
   `Incluir?` (envio: `_hub_itau/avulso` + arquivo 11; código: arquivo 12,
   branch allanmikayo-credit-research-6).
 
