@@ -2063,6 +2063,25 @@ setor desmarcado); títulos; Mercado Primário enxugado. Dados novos:
   dos fundos). Enviado por `_hub_itau/8 - Enviar tabelas de ofertas e fonte
   da captacao.bat` (branch allanmikayo-credit-research-4).
 
+### Hub: média do Mercado Secundário igual ao relatório semanal (03/12/2026)
+
+Conferido com a planilha do relatório (`_IBBA_-_Negociação B3.xlsb`, abas
+Base e Resumo). Regras do relatório, agora no hub (`calc/mercado.ts`):
+- Classe pela coluna `12431` da base (S = Incentivadas, N = Tradicionais,
+  qualquer indexador; "-" fica fora). Linha com `Incluir?` = "Não" sai.
+  Sem essas colunas o hub usa o cadastro (IPCA + Incentivadas / CDI +
+  Tradicionais), como antes.
+- Média = volume da classe na janela ÷ dias da base em que a classe teve
+  negócio (AVERAGEIFS ignora dia vazio). Semana = `>= ref - 4` dias corridos;
+  mês = desde a mesma data do mês anterior; ano corrente; ano anterior.
+- Bate em 642,5/813,7/728,0/704,4 (Incentivadas) e 551,9/650,5/689,7/780,7
+  (Tradicionais) com a base de 27/11/2026. Na planilha, a célula L4
+  (Incentivadas, "Últimos 30 dias") começa um dia depois da L5 e da coluna
+  O; o hub segue a L5/O (813,7, não 814,2).
+- Os arquivos de negócios do Feeder passam a levar as colunas `12431` e
+  `Incluir?` (envio: `_hub_itau/avulso` + arquivo 11; código: arquivo 12,
+  branch allanmikayo-credit-research-6).
+
 ## Regras a manter
 
 1. **Nunca** trocar `store.upsert_article` para sobrescrever corpo/título
